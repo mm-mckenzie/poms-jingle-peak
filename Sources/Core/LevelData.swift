@@ -1,0 +1,86 @@
+import Foundation
+
+public enum PowerKind: String, Codable {
+    case gustScarf, rocketSled
+}
+
+/// JSON sidecar for a level. Coordinates are tile units, y counted from the bottom.
+public struct LevelData: Codable {
+    public struct ActorSpec: Codable {
+        public var type: String
+        public var at: [Double]
+        public var props: [String: Double]?
+    }
+    public struct RopeSpec: Codable {
+        public var kind: String
+        public var at: [Double]
+        public var length: Double
+    }
+    public struct Section: Codable {
+        public var power: PowerKind
+        public var start: [Double]
+        public var endX: Double
+        public var snow: Double?
+    }
+
+    public var id: String
+    public var name: String
+    public var theme: String
+    public var music: String
+    public var snow: Double
+    public var start: [Double]
+    public var goal: [Double]
+    public var checkpoints: [[Double]]
+    public var actors: [ActorSpec]
+    public var ropes: [RopeSpec]
+    public var sections: [Section]
+    public var boss: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, theme, music, snow, start, goal, checkpoints, actors, ropes, sections, boss
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        theme = try c.decode(String.self, forKey: .theme)
+        music = try c.decode(String.self, forKey: .music)
+        snow = try c.decodeIfPresent(Double.self, forKey: .snow) ?? 0.6
+        start = try c.decode([Double].self, forKey: .start)
+        goal = try c.decode([Double].self, forKey: .goal)
+        checkpoints = try c.decodeIfPresent([[Double]].self, forKey: .checkpoints) ?? []
+        actors = try c.decodeIfPresent([ActorSpec].self, forKey: .actors) ?? []
+        ropes = try c.decodeIfPresent([RopeSpec].self, forKey: .ropes) ?? []
+        sections = try c.decodeIfPresent([Section].self, forKey: .sections) ?? []
+        boss = try c.decodeIfPresent(Bool.self, forKey: .boss) ?? false
+    }
+}
+
+public struct WorldManifest: Codable {
+    public struct Level: Codable { public let id: String; public let map: [Double] }
+    public struct World: Codable { public let id: String; public let name: String; public let levels: [Level] }
+    public let worlds: [World]
+
+    /// All level ids in play order.
+    public var levelOrder: [String] { worlds.flatMap { $0.levels.map(\.id) } }
+}
+
+public struct LevelDefinition {
+    public let data: LevelData
+    public var map: TileMap
+    public init(data: LevelData, map: TileMap) { self.data = data; self.map = map }
+}
+
+public enum LevelLoader {
+    public static func load(id: String, dir: URL) throws -> LevelDefinition {
+        let levels = dir.appendingPathComponent("levels")
+        let ascii = try String(contentsOf: levels.appendingPathComponent("\(id).txt"), encoding: .utf8)
+        let json = try Data(contentsOf: levels.appendingPathComponent("\(id).json"))
+        return LevelDefinition(data: try JSONDecoder().decode(LevelData.self, from: json), map: try TileMap(ascii: ascii))
+    }
+
+    public static func manifest(dir: URL) throws -> WorldManifest {
+        try JSONDecoder().decode(WorldManifest.self, from: Data(contentsOf: dir.appendingPathComponent("worlds.json")))
+    }
+}
