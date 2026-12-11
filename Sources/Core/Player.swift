@@ -1,0 +1,289 @@
+import Foundation
+
+public enum PomState: Equatable {
+    case normal
+    case rolling(t: Double)
+    case climbing(rope: Int)
+    case swinging(rope: Int)
+    case dead
+}
+
+public enum PomEvent: Equatable {
+    case jumped, doubleJumped, landed, rolled, whipped, bounced, hurt, died, grabbedRope, releasedRope
+    case smashed(Int)
+}
+
+/// Pom the snowman: movement, attacks, damage, ropes.
+public struct Pom {
+    public var body: Body
+    public var state: PomState = .normal
+    public var facing: Double = 1
+    public var hearts: Int = Tuning.maxHearts
+    public var invuln: Double = 0
+    public var power: PowerKind? = nil
+    public var puffUsed = false
+    public var whipTimer: Double = 0
+    public var gliding = false
+    /// Set by the session for the current step; Pom never smashes on his own.
+    var coyoteTimer: Double = 0
+    var bufferTimer: Double = 0
+    var rollCooldown: Double = 0
+    var jumping = false
+    var dropTimer: Double = 0
+    var regrabTimer: Double = 0
+    var lastRope: Int = -1
+    var pending: [PomEvent] = []
+
+    public init(at bottomCenter: Vec2) {
+        body = Body(box: AABB(x: bottomCenter.x - Tuning.pomSize.w / 2, y: bottomCenter.y,
+                              w: Tuning.pomSize.w, h: Tuning.pomSize.h))
+    }
+
+    public var isAlive: Bool { state != .dead }
+    public var isRolling: Bool { if case .rolling = state { return true }; return false }
+
+    // MARK: - External interactions
+
+    /// Returns false while invulnerable or dead.
+    @discardableResult
+    public mutating func hurt() -> Bool {
+        guard invuln <= 0, state != .dead else { return false }
+        hearts -= 1
+        invuln = Tuning.invuln
+        pending.append(.hurt)
+        if hearts <= 0 {
+            hearts = 0; state = .dead; body.vel = .zero
+            pending.append(.died)
+        } else {
+            if case .climbing = state { state = .normal }
+            if case .swinging = state { state = .normal }
+            body.vel.y = max(body.vel.y, 600)
+            body.vel.x = -facing * 300
+        }
+        return true
+    }
+
+    /// Instant death (pits, avalanche).
+    public mutating func kill() {
+        guard state != .dead else { return }
+        hearts = 0; state = .dead; body.vel = .zero
+        pending.append(.died)
+    }
+
+    public mutating func bounce(holdingJump: Bool) {
+        body.vel.y = holdingJump ? Tuning.bounceHoldVel : Tuning.bounceVel
+        puffUsed = false
+        jumping = false
+        pending.append(.bounced)
+    }
+
+    public func whipBox() -> AABB? {
+        guard whipTimer > 0, state != .dead else { return nil }
+        let b = body.box
+        let x = facing > 0 ? b.maxX : b.minX - Tuning.whipReach
+        return AABB(x: x, y: b.minY + 16, w: Tuning.whipReach, h: 64)
+    }
+
+    // MARK: - Step
+
+    public mutating func step(_ input: InputState, dt: Double, map: inout TileMap, ropes: inout [Rope], windLift: Double) -> [PomEvent] {
+        var ev = pending; pending = []
+        if invuln > 0 { invuln -= dt }
+        if whipTimer > 0 { whipTimer -= dt }
+        if rollCooldown > 0 { rollCooldown -= dt }
+        if dropTimer > 0 { dropTimer -= dt }
+        if regrabTimer > 0 { regrabTimer -= dt }
+        bufferTimer = input.jumpPressed ? Tuning.jumpBuffer : max(0, bufferTimer - dt)
+
+        if input.whipPressed && whipTimer <= 0 && state != .dead {
+            whipTimer = Tuning.whipTime
+            ev.append(.whipped)
+        }
+
+        switch state {
+        case .dead:
+            return ev
+        case .climbing(let i):
+            stepClimb(input, dt: dt, rope: ropes[i], index: i, ev: &ev)
+            return ev
+        case .swinging(let i):
+            stepSwing(input, dt: dt, ropes: &ropes, index: i, ev: &ev)
+            return ev
+        default:
+            break
+        }
+        stepNormal(input, dt: dt, map: &map, windLift: windLift, ev: &ev)
+        if case .normal = state, !body.onGround { tryGrab(&ropes, ev: &ev) }
+        ev += pending; pending = []
+        return ev
+    }
+
+    mutating func stepNormal(_ input: InputState, dt: Double, map: inout TileMap, windLift: Double, ev: inout [PomEvent]) {
+        let wasGround = body.onGround
+        let sled = power == .rocketSled
+        let mx = abs(input.moveX) < 0.2 ? 0 : max(-1, min(1, input.moveX))
+
+        // Roll start / continue
+        if case .rolling(let t) = state {
+            let nt = t - dt
+            if nt <= 0 && canStand(map) {
+                endRoll()
+            } else {
+                state = .rolling(t: nt)
+                let spd = max(abs(body.vel.x), Tuning.rollSpeed)
+                if body.onGround { body.vel.x = facing * spd }
+            }
+        } else if input.rollPressed && body.onGround && rollCooldown <= 0 && !sled {
+            if mx != 0 { facing = mx > 0 ? 1 : -1 }
+            startRoll()
+            body.vel.x = facing * max(abs(body.vel.x), Tuning.rollSpeed)
+            ev.append(.rolled)
+        }
+
+        // Horizontal
+        if sled {
+            facing = 1
+            body.vel.x = min(Tuning.sledSpeed, body.vel.x + Tuning.sledAccel * dt)
+        } else if !isRolling || !body.onGround {
+            if mx != 0 && !isRolling { facing = mx > 0 ? 1 : -1 }
+            let target = mx * Tuning.runMax
+            let ice = body.onGround && body.groundTile == .ice
+            var accel: Double
+            if !body.onGround { accel = Tuning.airAccel }
+            else if ice { accel = mx == 0 ? Tuning.iceDecel : Tuning.iceAccel }
+            else { accel = mx == 0 ? Tuning.groundDecel : Tuning.groundAccel }
+            // Keep extra momentum (roll-jumps) in the air while holding the same direction.
+            let keepMomentum = !body.onGround && mx != 0 && body.vel.x * mx > Tuning.runMax
+            if !keepMomentum { body.vel.x = approach(body.vel.x, target, accel * dt) }
+        }
+
+        // Timers for jump forgiveness
+        if body.onGround { coyoteTimer = Tuning.coyote; puffUsed = false } else { coyoteTimer = max(0, coyoteTimer - dt) }
+
+        // Drop through one-way platforms: down + jump
+        var dropThrough = dropTimer > 0
+        if bufferTimer > 0 && body.onGround && body.groundTile == .oneWay && input.moveY < -0.5 {
+            dropTimer = 0.2; dropThrough = true; bufferTimer = 0; coyoteTimer = 0
+        }
+
+        // Jumps
+        if bufferTimer > 0 && (body.onGround || coyoteTimer > 0) {
+            body.vel.y = Tuning.jumpVel
+            jumping = true; bufferTimer = 0; coyoteTimer = 0
+            ev.append(.jumped)
+        } else if input.jumpPressed && !body.onGround && coyoteTimer <= 0 && power == .gustScarf && !puffUsed {
+            body.vel.y = Tuning.scarfPuffVel
+            puffUsed = true; jumping = true; bufferTimer = 0
+            ev.append(.doubleJumped)
+        }
+        if jumping && !input.jumpHeld && body.vel.y > 0 { body.vel.y *= Tuning.jumpCutMul; jumping = false }
+        if body.vel.y <= 0 { jumping = false }
+
+        // Gravity, wind, glide
+        body.vel.y = max(-Tuning.maxFall, body.vel.y - Tuning.gravity * dt)
+        if !body.onGround { body.vel.y += windLift * dt }
+        gliding = false
+        if power == .gustScarf && !body.onGround && input.jumpHeld && body.vel.y < -Tuning.scarfGlideFall {
+            body.vel.y = -Tuning.scarfGlideFall; gliding = true
+        } else if power == .gustScarf && !body.onGround && input.jumpHeld && body.vel.y <= 0 {
+            gliding = true
+        }
+
+        let r = Collision.move(&body, dt: dt, map: &map, dropThrough: dropThrough, smash: sled)
+        for _ in r.smashed { ev.append(.smashed(1)) }
+        if r.landed && !wasGround { ev.append(.landed) }
+        if r.touchedSpikes { hurt() }
+    }
+
+    mutating func startRoll() {
+        let b = body.box
+        body.box = AABB(x: b.center.x - Tuning.pomRollSize.w / 2, y: b.minY, w: Tuning.pomRollSize.w, h: Tuning.pomRollSize.h)
+        state = .rolling(t: Tuning.rollTime)
+    }
+
+    mutating func endRoll() {
+        let b = body.box
+        body.box = AABB(x: b.center.x - Tuning.pomSize.w / 2, y: b.minY, w: Tuning.pomSize.w, h: Tuning.pomSize.h)
+        state = .normal
+        rollCooldown = Tuning.rollCooldown
+        if body.onGround { body.vel.x = facing * min(abs(body.vel.x), Tuning.runMax) }
+    }
+
+    func canStand(_ map: TileMap) -> Bool {
+        let b = body.box
+        let stand = AABB(x: b.center.x - Tuning.pomSize.w / 2, y: b.minY, w: Tuning.pomSize.w, h: Tuning.pomSize.h)
+        for row in Collision.cellRange(stand.minY, stand.maxY) {
+            for col in Collision.cellRange(stand.minX, stand.maxX) where map.tile(col, row).isSolid {
+                if stand.intersects(map.cellRect(col, row)) { return false }
+            }
+        }
+        return true
+    }
+
+    // MARK: - Ropes
+
+    mutating func tryGrab(_ ropes: inout [Rope], ev: inout [PomEvent]) {
+        let c = body.box.center
+        for (i, rope) in ropes.enumerated() {
+            if regrabTimer > 0 && i == lastRope { continue }
+            switch rope.kind {
+            case .climb:
+                let bottom = rope.anchor.y - rope.length
+                if abs(c.x - rope.anchor.x) <= 20 && body.box.maxY > bottom && body.box.minY < rope.anchor.y {
+                    state = .climbing(rope: i); lastRope = i
+                    body.vel = .zero
+                    body.box.x = rope.anchor.x - body.box.w / 2
+                    ev.append(.grabbedRope); return
+                }
+            case .swing:
+                let tip = rope.pendulum.tip(anchor: rope.anchor)
+                let hand = Vec2(x: c.x, y: body.box.maxY - 10)
+                if (hand - tip).length <= 40 {
+                    state = .swinging(rope: i); lastRope = i
+                    let rel = hand - rope.anchor
+                    ropes[i].pendulum.angle = atan2(rel.x, -rel.y)
+                    ropes[i].pendulum.angVel = body.vel.x / rope.length
+                    body.vel = .zero
+                    ev.append(.grabbedRope); return
+                }
+            }
+        }
+    }
+
+    mutating func release(_ index: Int, ev: inout [PomEvent]) {
+        state = .normal; lastRope = index; regrabTimer = 0.25
+        jumping = true; puffUsed = false
+        ev.append(.releasedRope)
+    }
+
+    mutating func stepClimb(_ input: InputState, dt: Double, rope: Rope, index: Int, ev: inout [PomEvent]) {
+        let bottom = rope.anchor.y - rope.length
+        let my = abs(input.moveY) < 0.3 ? 0 : input.moveY
+        body.box.y += my * Tuning.climbSpeed * dt
+        body.box.y = min(body.box.y, rope.anchor.y - body.box.h)
+        if body.box.maxY < bottom + 20 { release(index, ev: &ev); return }
+        if abs(input.moveX) > 0.2 { facing = input.moveX > 0 ? 1 : -1 }
+        if input.jumpPressed {
+            body.vel = Vec2(x: (abs(input.moveX) > 0.2 ? facing : 0) * Tuning.runMax, y: Tuning.jumpVel * 0.8)
+            release(index, ev: &ev)
+        }
+    }
+
+    mutating func stepSwing(_ input: InputState, dt: Double, ropes: inout [Rope], index: Int, ev: inout [PomEvent]) {
+        let push = abs(input.moveX) < 0.2 ? 0 : input.moveX
+        if push != 0 { facing = push > 0 ? 1 : -1 }
+        ropes[index].pendulum.step(dt: dt, push: push)
+        let tip = ropes[index].pendulum.tip(anchor: ropes[index].anchor)
+        body.box.x = tip.x - body.box.w / 2
+        body.box.y = tip.y + 10 - body.box.h
+        if input.jumpPressed {
+            let v = ropes[index].pendulum.tipVelocity
+            body.vel = Vec2(x: v.x, y: max(v.y, 0) + Tuning.jumpVel * 0.6)
+            release(index, ev: &ev)
+        }
+    }
+}
+
+func approach(_ v: Double, _ target: Double, _ step: Double) -> Double {
+    v < target ? min(v + step, target) : max(v - step, target)
+}
