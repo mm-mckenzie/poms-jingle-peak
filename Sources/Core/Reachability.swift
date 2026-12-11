@@ -30,10 +30,17 @@ public enum Reachability {
         let ropes = data.ropes.filter { $0.at.count >= 2 }
         let zones = data.actors.filter { $0.type == "windZone" && $0.at.count >= 2 }
 
+        let gifts: [(x: Double, power: PowerKind)] = data.actors
+            .filter { $0.type == "powerupGift" && !$0.at.isEmpty }
+            .map { (x: $0.at[0], power: ($0.props?["power"] ?? 0) >= 1 ? PowerKind.rocketSled : .gustScarf) }
+            .sorted { $0.x < $1.x }
         func ctx(_ c: Int) -> Ctx {
             if let s = data.sections.first(where: { Double(c) >= $0.start[0] && Double(c) < $0.endX }) {
-                return s.power == .gustScarf ? Ctx(maxUp: 6, bonus: 9, sled: false, scarf: true)
-                                             : Ctx(maxUp: 3, bonus: 3, sled: true, scarf: false)
+                // The latest gift at or before this column decides the power (a second gift switches it).
+                let gift = gifts.last { $0.x >= s.start[0] - 2 && $0.x <= Double(c) && $0.x < s.endX }
+                let power = gift?.power ?? s.power
+                return power == .gustScarf ? Ctx(maxUp: 6, bonus: 9, sled: false, scarf: true)
+                                           : Ctx(maxUp: 3, bonus: 3, sled: true, scarf: false)
             }
             return Ctx(maxUp: 3, bonus: 1, sled: false, scarf: false)
         }

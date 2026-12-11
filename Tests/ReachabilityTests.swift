@@ -81,4 +81,11 @@ func runReachabilityTests() {
         let far = #","ropes":[{"kind":"swing","at":[20,10],"length":8}],"actors":[{"type":"goldenOrnament","at":[20,11],"props":{"index":0}}]"#
         expect(!Reachability.check(makeDef(withFloor(tall), json(goal: 38, extra: far))).unreachableOrnaments.isEmpty, "above the anchor is out of reach")
     }
+    test("testSecondGiftPowerAppliesAfterIt") {
+        // Scarf section with a sled gift at col 20: the full-height ice wall at col 30 is smashable only by the sled.
+        var rows = withFloor(tall)
+        for i in 0..<(rows.count - 1) { var a = Array(rows[i]); a[30] = "B"; rows[i] = String(a) }
+        let extra = #","actors":[{"type":"powerupGift","at":[6,1],"props":{"power":0}},{"type":"powerupGift","at":[20,1],"props":{"power":1}}],"sections":[{"power":"gustScarf","start":[5,1],"endX":36}]"#
+        expect(Reachability.check(makeDef(rows, json(goal: 38, extra: extra))).goalReachable, "sled from the second gift smashes the wall")
+    }
 }

@@ -14,6 +14,8 @@ public final class LevelSession: ActorWorld {
     public var completed = false
     public var lastCheckpoint: Vec2
     public var activeSection: Int?
+    /// Power granted by the latest gift inside the active section (a second gift can switch it).
+    public var sectionPower: PowerKind?
     public var events: [SessionEvent] = []
     public var unknownActorKinds: [String] = []
     public private(set) var jumpHeld = false
@@ -62,11 +64,16 @@ public final class LevelSession: ActorWorld {
     public func spawn(_ a: Actor) { pendingSpawns.append(a); runtimeSpawned.append(ObjectIdentifier(a)) }
 
     public func grantPower(_ k: PowerKind) {
+        let switching = activeSection != nil && sectionPower != nil && sectionPower != k
         pom.power = k
         if activeSection == nil, let i = sectionIndex(containing: pom.body.box.center.x) {
             activeSection = i
             lastCheckpoint = LevelSession.tileToPx(def.data.sections[i].start)
+        } else if switching {
+            // Mid-section switch: respawn here with the new power rather than back at the section start.
+            lastCheckpoint = groundPoint(column: Int(pom.body.box.center.x / Tuning.tile), nearY: pom.body.box.minY)
         }
+        if activeSection != nil { sectionPower = k }
         emit(.powerGained(k))
     }
 
@@ -124,6 +131,7 @@ public final class LevelSession: ActorWorld {
         // Leaving a powerup section.
         if let s = activeSection, pom.isAlive, pom.body.box.center.x >= def.data.sections[s].endX * Tuning.tile {
             activeSection = nil
+            sectionPower = nil
             pom.power = nil
             pom.gliding = false
             emit(.powerLost)
@@ -151,7 +159,7 @@ public final class LevelSession: ActorWorld {
     func respawn() {
         deathTimer = nil
         pom = Pom(at: lastCheckpoint)
-        if let s = activeSection { pom.power = def.data.sections[s].power }
+        if let s = activeSection { pom.power = sectionPower ?? def.data.sections[s].power }
         actors.removeAll { runtimeSpawned.contains(ObjectIdentifier($0)) }
         runtimeSpawned.removeAll()
         for a in actors { a.reset() }

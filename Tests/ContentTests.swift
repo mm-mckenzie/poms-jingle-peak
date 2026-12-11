@@ -41,13 +41,17 @@ func runContentTests() {
     }
 
     /// A simple bot (hold right, jump a tile before any pit or step) must survive the level-2 avalanche chase.
-    test("testW1_2SledChaseSurvivable") {
+    test("testW1_2SledChaseSurvivable") { try sledBot("w1-2", from: [99, 13]) }
+    test("testW1_3SledDashSurvivable") { try sledBot("w1-3", from: [131, 16], activate: true) }
+
+    func sledBot(_ id: String, from: [Double], activate: Bool = false) throws {
         let manifest = try LevelLoader.manifest(dir: dir)
-        guard manifest.levelOrder.contains("w1-2") else { return }
-        let def = try LevelLoader.load(id: "w1-2", dir: dir)
+        guard manifest.levelOrder.contains(id) else { return }
+        let def = try LevelLoader.load(id: id, dir: dir)
         let s = LevelSession(def: def)
-        let startPx = LevelSession.tileToPx([99, 13])
+        let startPx = LevelSession.tileToPx(from)
         s.pom = Pom(at: startPx); s.lastCheckpoint = startPx
+        if activate { s.grantPower(def.data.sections[0].power) }
         let endX = def.data.sections[0].endX * Tuning.tile
         var prev = InputState(), jumpT = 0.0, died = false, gotSled = false
         for _ in 0..<Int(12 / Tuning.step) {
