@@ -116,6 +116,7 @@ public enum ActorRegistry {
         register("powerupGift", PowerupGift.self)
         register("checkpoint", Checkpoint.self)
         register("goal", Goal.self)
+        register("sign", Sign.self)
         register("windZone", WindZone.self)
         register("avalanche", Avalanche.self)
         register("fallingIcicle", FallingIcicle.self)

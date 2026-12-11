@@ -39,4 +39,40 @@ func runContentTests() {
             expect(r.unreachablePeppermintCount * 10 <= r.totalPeppermints, "\(id) too many unreachable peppermints \(r.unreachablePeppermintCount)/\(r.totalPeppermints)")
         }
     }
+
+    /// A simple bot (hold right, jump a tile before any pit or step) must survive the level-2 avalanche chase.
+    test("testW1_2SledChaseSurvivable") {
+        let manifest = try LevelLoader.manifest(dir: dir)
+        guard manifest.levelOrder.contains("w1-2") else { return }
+        let def = try LevelLoader.load(id: "w1-2", dir: dir)
+        let s = LevelSession(def: def)
+        let startPx = LevelSession.tileToPx([99, 13])
+        s.pom = Pom(at: startPx); s.lastCheckpoint = startPx
+        let endX = def.data.sections[0].endX * Tuning.tile
+        var prev = InputState(), jumpT = 0.0, died = false, gotSled = false
+        for _ in 0..<Int(12 / Tuning.step) {
+            var inp = InputState(); inp.moveX = 1
+            let col = Int(((s.pom.body.box.maxX) / Tuning.tile).rounded(.down))
+            let floorRow = Int((s.pom.body.box.minY / Tuning.tile).rounded()) - 1
+            if s.pom.body.onGround {
+                for ahead in 1...2 {
+                    let c = col + ahead
+                    let pit = !s.map.tile(c, floorRow).isSolid && s.map.tile(c, floorRow) != .oneWay
+                    let step = s.map.tile(c, floorRow + 1).isSolid && s.map.tile(c, floorRow + 1) != .breakable
+                    if pit || step { jumpT = 0.3 }
+                }
+            }
+            if jumpT > 0 { inp.jumpHeld = true; jumpT -= Tuning.step }
+            let e = inp.withEdges(previous: prev); prev = inp
+            s.step(e, dt: Tuning.step)
+            for ev in s.events {
+                if case .pom(.died) = ev { died = true }
+                if case .powerGained(.rocketSled) = ev { gotSled = true }
+            }
+            if died || s.pom.body.box.minX > endX { break }
+        }
+        expect(gotSled, "picked up the Rocket Sled")
+        expect(!died, "bot died during the chase at x=\(Int(s.pom.body.box.minX / Tuning.tile))")
+        expect(s.pom.body.box.minX > endX, "reached the section end (x=\(Int(s.pom.body.box.minX / Tuning.tile)))")
+    }
 }

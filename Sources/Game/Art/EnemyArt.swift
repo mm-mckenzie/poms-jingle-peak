@@ -186,6 +186,17 @@ enum EnemyArt {
             c.poly([CGPoint(x: 14, y: 128), CGPoint(x: 50, y: 128), CGPoint(x: 32, y: 138)], fill: Palette.holly, width: 3)
         }
     }
+    /// Candy-cane post with a "!" board — warns of a pit ahead.
+    static func sign() -> SKTexture {
+        tc.texture("pk.sign", size: CGSize(width: 64, height: 110)) { c in
+            c.roundRect(CGRect(x: 28, y: 2, width: 8, height: 70), 3, fill: Palette.candyRed, width: 3)
+            c.setFillColor(Palette.scarfWhite.cgColor)
+            for y in stride(from: 10.0, to: 66, by: 16) { c.fill(CGRect(x: 30, y: y, width: 4, height: 7)) }
+            c.poly([CGPoint(x: 32, y: 106), CGPoint(x: 60, y: 62), CGPoint(x: 4, y: 62)], fill: Palette.gold, width: 4)
+            c.roundRect(CGRect(x: 29, y: 78, width: 6, height: 16), 2, fill: Palette.outline, width: 0)
+            c.circle(CGPoint(x: 32, y: 70), 3.5, fill: Palette.outline, width: 0)
+        }
+    }
     static func goal() -> SKTexture {
         tc.texture("pk.goal", size: CGSize(width: 140, height: 200)) { c in
             // delivery chimney with wreath and a glowing star

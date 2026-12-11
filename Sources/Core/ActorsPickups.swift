@@ -48,3 +48,10 @@ final class Goal: Actor {
     }
     override func reset() {}
 }
+
+/// Decorative candy-cane warning sign (telegraphs pits and hazards). Pom passes through it.
+final class Sign: Actor {
+    override class var size: (w: Double, h: Double) { (48, 96) }
+    override func pomTouched(world: ActorWorld, stomp: Bool) {}
+    override func reset() {}
+}

@@ -20,6 +20,7 @@ enum ActorViews {
             n.addChild(sprite(EnemyArt.powerGift(p), CGSize(width: 96, height: 96), anchorY: 0.1))
         case "checkpoint": n.addChild(sprite(EnemyArt.checkpoint(lit: false), CGSize(width: 64, height: 140)))
         case "goal": n.addChild(sprite(EnemyArt.goal(), CGSize(width: 140, height: 200)))
+        case "sign": n.addChild(sprite(EnemyArt.sign(), CGSize(width: 64, height: 110)))
         case "giantSnowball": n.addChild(sprite(EnemyArt.snowball(), CGSize(width: 104, height: 104), anchorY: 0.5))
         case "fallingIcicle": n.addChild(sprite(EnemyArt.icicle(), CGSize(width: 36, height: 68)))
         case "avalanche":

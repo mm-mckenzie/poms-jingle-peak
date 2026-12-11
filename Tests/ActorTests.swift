@@ -132,4 +132,20 @@ func runActorTests() {
         expect(!pm.alive && !orn.alive); expect(w.events.contains(.collected("peppermint")) && w.events.contains(.ornament(2)))
         expect(w.granted == .rocketSled)
     }
+    test("testSignIsHarmlessDecoration") {
+        let w = StubWorld(arena, pomAt: Vec2(x: 320, y: 64))
+        guard let sign = ActorRegistry.make(kind: "sign", at: [5, 1], props: nil) else { expect(false, "sign registered"); return }
+        stepActors(w, [sign], 10)
+        expect(w.pom.hearts == 3 && sign.alive && w.events.isEmpty, "touching a sign does nothing")
+    }
+    test("testDormantAvalancheIsHarmless") {
+        // Pom well behind the avalanche's start column, before it has been triggered.
+        let w = StubWorld(arena, pomAt: Vec2(x: 320, y: 64))
+        let av = ActorRegistry.make(kind: "avalanche", at: [12, 1], props: ["startX": 12, "endX": 30])!
+        var all: [Actor] = [av]
+        stepActors(w, all, 30)
+        expect(w.pom.isAlive && w.pom.hearts == 3, "a dormant avalanche must not kill Pom behind it")
+        all = []
+        _ = all
+    }
 }
