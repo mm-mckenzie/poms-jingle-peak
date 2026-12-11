@@ -28,9 +28,15 @@ final class SceneRouter {
     }
 
     var audio: AudioSystem?
+    var lastLevelPlayed: String?
 
     func start() {
-        if let l = options.level { goLevel(l) } else { goTitle() }
+        if let l = options.level { goLevel(l) }
+        else if options.scene == "map" { goMap() }
+        else if options.scene == "intro" { show(IntroScene(router: self)) }
+        else if options.scene == "ending" { goEnding() }
+        else if options.scene == "results" { show(ResultsScene(router: self, result: LevelResult(levelId: "w1-1", name: "Gingerbread Village", peppermints: 97, totalPeppermints: 120, ornaments: [0, 2], time: 154, boss: false))) }
+        else { goTitle() }
     }
 
     func show(_ scene: GameScene) {
@@ -65,6 +71,7 @@ extension SceneRouter {
     func goLevel(_ id: String) {
         do {
             let def = try LevelLoader.load(id: id, dir: resources)
+            lastLevelPlayed = id
             show(LevelScene(router: self, id: id, def: def))
         } catch {
             NSLog("PomsJinglePeak: failed to load level \(id): \(error)")
@@ -73,6 +80,8 @@ extension SceneRouter {
     }
     func goResults(_ r: LevelResult) {
         save.recordClear(level: r.levelId, ornaments: r.ornaments, peppermints: r.peppermints)
-        goTitle()
+        show(ResultsScene(router: self, result: r))
     }
+    func goMap() { show(MapScene(router: self)) }
+    func goEnding() { show(EndingScene(router: self)) }
 }

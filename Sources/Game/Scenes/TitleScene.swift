@@ -2,24 +2,59 @@ import SpriteKit
 
 final class TitleScene: GameScene {
     let pom = PomNode()
-    var pomState = Pom(at: Vec2(x: 640, y: 120))
+    var pomState = Pom(at: Vec2(x: 640, y: 96))
+    var prompt: SKNode!
+    var t = 0.0
+
     override func didMove(to view: SKView) {
         backgroundColor = Palette.nightSky
-        let title = SKLabelNode(text: "Pom's Jingle Peak")
-        title.fontName = "Avenir-Black"
-        title.fontSize = 84
-        title.position = CGPoint(x: size.width / 2, y: size.height * 0.62)
-        addChild(title)
-        let fx = SKNode(); addChild(fx)
-        pom.effectsLayer = fx
-        pom.setScale(2)
+        addMenuBackdrop(to: self, theme: "village")
+        let logo = UIArt.label("Pom's Jingle Peak", size: 96, color: Palette.scarfWhite)
+        logo.position = CGPoint(x: size.width / 2, y: size.height * 0.72); logo.zPosition = 10
+        addChild(logo)
+        let sub = UIArt.label("A Christmas Eve Adventure", size: 34, color: Palette.gold)
+        sub.position = CGPoint(x: size.width / 2, y: size.height * 0.60); sub.zPosition = 10
+        addChild(sub)
+        let fx = SKNode(); fx.zPosition = 20; addChild(fx)
+        pom.effectsLayer = fx; pom.setScale(1.8); pom.zPosition = 20
         addChild(pom)
-        addChild(Snow.layers(intensity: 1, size: size))
+        prompt = UIArt.label("Press Enter or Ⓐ to start", size: 36)
+        prompt.position = CGPoint(x: size.width / 2, y: 96); prompt.zPosition = 30
+        addChild(prompt)
         pomState.body.onGround = true
         router.audio?.playMusic("title")
     }
+
     override func tick(input: InputState, dt: Double) {
+        t += dt
         pom.sync(pomState, events: [], dt: dt)
-        pom.position = CGPoint(x: 640, y: 120)
+        pom.position = CGPoint(x: 1060, y: 150)
+        prompt.alpha = CGFloat(0.6 + 0.4 * sin(t * 3))
+        if router.input.confirmPressed || input.jumpPressed {
+            router.audio?.play(.menuSelect)
+            if router.save.data.seenIntro { router.goMap() } else { router.show(IntroScene(router: router)) }
+        }
+    }
+}
+
+final class IntroScene: GameScene {
+    static let text = "It's Christmas Eve on Jingle Peak! Pom is carrying the village's presents to the top of the mountain… but grumpy Old Drift has blown up a blizzard. Bring Christmas to the summit!"
+
+    override func didMove(to view: SKView) {
+        backgroundColor = Palette.nightSky
+        addMenuBackdrop(to: self, theme: "ridge")
+        let p = UIArt.panel(CGSize(width: 900, height: 420)); p.position = CGPoint(x: 640, y: 380); p.zPosition = 10; addChild(p)
+        let tx = UIArt.paragraph(IntroScene.text, size: 34, width: 780); tx.position = CGPoint(x: 640, y: 400); tx.zPosition = 11; addChild(tx)
+        let go = UIArt.label("Enter / Ⓐ", size: 30, color: Palette.gold); go.position = CGPoint(x: 640, y: 210); go.zPosition = 11; addChild(go)
+        let drift = SKSpriteNode(texture: EnemyArt.oldDrift(mood: 0), size: CGSize(width: 180, height: 142)); drift.position = CGPoint(x: 1090, y: 600); drift.zPosition = 12
+        drift.run(.repeatForever(.sequence([.moveBy(x: -20, y: 8, duration: 1.4), .moveBy(x: 20, y: -8, duration: 1.4)])))
+        addChild(drift)
+    }
+    override func tick(input: InputState, dt: Double) {
+        if router.input.confirmPressed || input.jumpPressed {
+            router.save.data.seenIntro = true; router.save.save()
+            router.audio?.play(.menuSelect)
+            router.goMap()
+        }
     }
 }

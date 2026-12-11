@@ -168,16 +168,3 @@ struct LevelResult {
     let boss: Bool
 }
 
-/// Minimal pause menu; Task 13 replaces it with the full menu.
-class PauseOverlay: SKNode {
-    weak var level: LevelScene?
-    init(scene: LevelScene) {
-        level = scene
-        super.init()
-        let dim = SKSpriteNode(color: SKColor.black.withAlphaComponent(0.5), size: scene.size); addChild(dim)
-        let l = SKLabelNode(fontNamed: "Avenir-Black"); l.text = "Paused"; l.fontSize = 64; addChild(l)
-        zPosition = 2000
-    }
-    required init?(coder: NSCoder) { fatalError() }
-    func tick(input: InputState, confirm: Bool, back: Bool) {}
-}
