@@ -287,3 +287,8 @@ public struct Pom {
 func approach(_ v: Double, _ target: Double, _ step: Double) -> Double {
     v < target ? min(v + step, target) : max(v - step, target)
 }
+
+extension Pom {
+    /// Events queued by hurt()/bounce()/kill() outside of step().
+    public mutating func drainPending() -> [PomEvent] { let p = pending; pending = []; return p }
+}
