@@ -1,0 +1,179 @@
+import Foundation
+
+public struct ReachReport: Equatable {
+    public var goalReachable: Bool
+    public var unreachableOrnaments: [Int]
+    public var unreachablePeppermintCount: Int
+    public var totalPeppermints: Int
+}
+
+/// Approximate static check that a level can be finished and its collectibles reached,
+/// using Pom's jump envelope rather than a full simulation.
+public enum Reachability {
+    struct Ctx { let maxUp: Int; let bonus: Int; let sled: Bool; let scarf: Bool }
+    enum Node: Hashable { case ground(Int, Int), rope(Int, Int, Int), swing(Int), air(Int, Int) }
+
+    static func baseReach(_ dy: Int) -> Int? {
+        switch dy {
+        case 4...: return nil
+        case 3: return 2
+        case 2: return 4
+        case 1, 0: return 5
+        case -1, -2: return 6
+        default: return 7
+        }
+    }
+
+    public static func check(_ def: LevelDefinition) -> ReachReport {
+        let map = def.map
+        let data = def.data
+        let ropes = data.ropes.filter { $0.at.count >= 2 }
+        let zones = data.actors.filter { $0.type == "windZone" && $0.at.count >= 2 }
+
+        func ctx(_ c: Int) -> Ctx {
+            if let s = data.sections.first(where: { Double(c) >= $0.start[0] && Double(c) < $0.endX }) {
+                return s.power == .gustScarf ? Ctx(maxUp: 6, bonus: 9, sled: false, scarf: true)
+                                             : Ctx(maxUp: 3, bonus: 3, sled: true, scarf: false)
+            }
+            return Ctx(maxUp: 3, bonus: 1, sled: false, scarf: false)
+        }
+        func solid(_ c: Int, _ r: Int, _ x: Ctx) -> Bool {
+            let t = map.tile(c, r)
+            if x.sled && t == .breakable { return false }
+            return t.isSolid
+        }
+        func standable(_ c: Int, _ r: Int, _ x: Ctx) -> Bool {
+            guard c >= 0, c < map.width, r >= 0, r < map.height + 2 else { return false }
+            let below = map.tile(c, r - 1)
+            return !solid(c, r, x) && map.tile(c, r) != .spikes && !solid(c, r + 1, x)
+                && (solid(c, r - 1, x) || below == .oneWay)
+        }
+        func reach(_ dy: Int, _ x: Ctx) -> Int? {
+            guard dy <= x.maxUp else { return nil }
+            if dy > 3 { return max(1, 2 + x.bonus - 2 * (dy - 3)) }
+            return baseReach(dy).map { $0 + x.bonus }
+        }
+        /// Some parabola from (c,r) to (c2,r2) with apex ≤ maxUp keeps Pom's two cells clear.
+        func arcClear(_ c: Int, _ r: Int, _ c2: Int, _ r2: Int, _ x: Ctx) -> Bool {
+            let dx = Double(c2 - c), dy = Double(r2 - r)
+            var heights: [Double] = dy < 0 ? [0] : []
+            var h = max(dy, 0) + 0.5
+            while h <= Double(x.maxUp) + 0.6 { heights.append(h); h += 1 }
+            for H in heights {
+                let B = H == 0 ? 0 : 2 * H + 2 * (H * (H - dy)).squareRoot()
+                let A = B - dy
+                var ok = true
+                for i in 1..<16 {
+                    let t = Double(i) / 16
+                    let y = Double(r) + B * t - A * t * t
+                    let col = Int(floor(Double(c) + 0.5 + dx * t))
+                    let row = Int(floor(y + 0.05))
+                    if solid(col, row, x) || solid(col, row + 1, x) { ok = false; break }
+                }
+                if ok { return true }
+            }
+            return false
+        }
+
+        // Start: first standable cell at or below the start tile.
+        let sc = Int(data.start[0]); var sr = Int(data.start.count > 1 ? data.start[1] : 0)
+        while sr > 0 && !standable(sc, sr, ctx(sc)) { sr -= 1 }
+
+        var seen: Set<Node> = [.ground(sc, sr)]
+        var queue: [Node] = [.ground(sc, sr)]
+        func visit(_ n: Node) { if seen.insert(n).inserted { queue.append(n) } }
+
+        /// Jump/fall edges from a launch point to standable cells.
+        func jumpsFrom(_ c: Int, _ r: Int, checkArc: Bool) {
+            let x = ctx(c)
+            let maxDx = (reach(-3, x) ?? 8)
+            for c2 in max(0, c - maxDx)...min(map.width - 1, c + maxDx) {
+                for r2 in max(0, r - map.height)...min(map.height + 1, r + x.maxUp) {
+                    if c2 == c && r2 == r { continue }
+                    guard let rr = reach(r2 - r, x), abs(c2 - c) <= rr else { continue }
+                    guard standable(c2, r2, ctx(c2)) || standable(c2, r2, x) else { continue }
+                    if checkArc && !arcClear(c, r, c2, r2, x) { continue }
+                    visit(.ground(c2, r2))
+                }
+            }
+            // Ropes within jump reach.
+            for (i, rp) in ropes.enumerated() {
+                let rc = Int(rp.at[0]), top = Int(rp.at[1]), len = Int(rp.length.rounded())
+                if rp.kind == "climb" {
+                    for rr in (top - len + 1)...top {
+                        if let k = reach(rr - r, x), abs(rc - c) <= k { visit(.rope(i, rc, rr)) }
+                    }
+                } else {
+                    let tipRow = top - len
+                    if let k = reach(tipRow - r, x), abs(rc - c) <= k { visit(.swing(i)) }
+                }
+            }
+            // Wind zones lift Pom when the scarf is active.
+            if x.scarf {
+                for z in zones {
+                    let zc = Int(z.at[0]), zr = Int(z.at[1])
+                    let w = Int(z.props?["w"] ?? 1), h = Int(z.props?["h"] ?? 4)
+                    let near = c >= zc - 3 && c < zc + w + 3 && r <= zr + h && r >= zr - 2
+                    if near { visit(.air(zc + w / 2, zr + h)) }
+                }
+            }
+        }
+
+        while let n = queue.popLast() {
+            switch n {
+            case .ground(let c, let r):
+                jumpsFrom(c, r, checkArc: true)
+            case .rope(let i, let c, _):
+                let rp = ropes[i]; let top = Int(rp.at[1]), len = Int(rp.length.rounded())
+                for rr in (top - len + 1)...top { visit(.rope(i, c, rr)) }
+                for rr in (top - len + 1)...top { jumpsFrom(c, rr, checkArc: false) }
+            case .swing(let i):
+                let rp = ropes[i]; let rc = Int(rp.at[0]); let tipRow = Int(rp.at[1]) - Int(rp.length.rounded())
+                let span = Int(rp.length.rounded()) + 5
+                for c2 in max(0, rc - span)...min(map.width - 1, rc + span) {
+                    for r2 in max(0, tipRow - map.height)...(tipRow + 3) where standable(c2, r2, ctx(c2)) { visit(.ground(c2, r2)) }
+                }
+                for (j, o) in ropes.enumerated() where j != i && o.kind == "swing" {
+                    let oTip = Int(o.at[1]) - Int(o.length.rounded())
+                    if abs(Int(o.at[0]) - rc) <= span && oTip <= tipRow + 3 { visit(.swing(j)) }
+                }
+                jumpsFrom(rc, tipRow, checkArc: false)
+            case .air(let c, let r):
+                for c2 in max(0, c - 12)...min(map.width - 1, c + 12) {
+                    for r2 in max(0, r - map.height)...(r + 1) where standable(c2, r2, ctx(c2)) || standable(c2, r2, ctx(c)) {
+                        visit(.ground(c2, r2))
+                    }
+                }
+            }
+        }
+
+        // Points Pom can occupy: ground nodes (plus jump height), rope cells, swing tips, air nodes.
+        var grounds: [(Int, Int)] = [], others: [(Int, Int)] = []
+        for n in seen {
+            switch n {
+            case .ground(let c, let r): grounds.append((c, r))
+            case .rope(_, let c, let r): others.append((c, r))
+            case .swing(let i): let rp = ropes[i]; others.append((Int(rp.at[0]), Int(rp.at[1]) - Int(rp.length.rounded())))
+            case .air(let c, let r): others.append((c, r))
+            }
+        }
+        func itemReachable(_ at: [Double]) -> Bool {
+            let c = Int(at[0]), r = Int(at.count > 1 ? at[1] : 0)
+            for (gc, gr) in grounds {
+                let up = ctx(gc).maxUp + 1
+                if abs(c - gc) <= 3 && r - gr <= up && r - gr >= -1 { return true }
+            }
+            for (oc, or) in others where abs(c - oc) <= 2 && abs(r - or) <= 2 { return true }
+            return false
+        }
+
+        let ornaments = data.actors.filter { $0.type == "goldenOrnament" }
+        let mints = data.actors.filter { $0.type == "peppermint" }
+        let goalOK = data.boss ? true : itemReachable(data.goal)
+        return ReachReport(
+            goalReachable: goalOK,
+            unreachableOrnaments: ornaments.filter { !itemReachable($0.at) }.map { Int($0.props?["index"] ?? 0) }.sorted(),
+            unreachablePeppermintCount: mints.filter { !itemReachable($0.at) }.count,
+            totalPeppermints: mints.count)
+    }
+}
