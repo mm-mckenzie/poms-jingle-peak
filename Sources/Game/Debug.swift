@@ -23,6 +23,7 @@ struct DebugOptions {
             case "--frames": o.frames = Int(next ?? "") ?? 60; i += 1
             case "--scene": o.scene = next; i += 1
             case "--autoplay": o.autoplay = true
+            case "--audio-report": AudioReport.run(); exit(0)
             case "--at": o.startAt = (next ?? "").split(separator: ",").compactMap { Double($0) }; i += 1
             case "--input": o.inputScript = DebugOptions.parseScript(next ?? ""); i += 1
             default: break
@@ -67,5 +68,21 @@ enum Screenshot {
         if let png = rep.representation(using: .png, properties: [:]) {
             try? png.write(to: URL(fileURLWithPath: path))
         }
+    }
+}
+
+/// Prints peak/RMS for every song and sound effect (checks clipping and silence).
+enum AudioReport {
+    static func run() {
+        func stats(_ b: [Float]) -> String {
+            var peak: Float = 0, sum: Double = 0
+            for v in b { peak = max(peak, abs(v)); sum += Double(v * v) }
+            return String(format: "peak %.2f rms %.3f len %.1fs", peak, (sum / Double(max(1, b.count))).squareRoot(), Double(b.count) / Synth.sr)
+        }
+        for id in ["title", "map", "village", "caverns", "ridge", "boss", "ending"] {
+            let t0 = Date(); let b = Songs.render(id)!
+            print("song \(id): \(stats(b)) render \(String(format: "%.2f", Date().timeIntervalSince(t0)))s")
+        }
+        for id in SFXId.allCases { print("sfx \(id): \(stats(SFXBank.render(id)))") }
     }
 }

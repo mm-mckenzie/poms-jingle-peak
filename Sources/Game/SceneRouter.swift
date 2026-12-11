@@ -24,9 +24,10 @@ final class SceneRouter {
         ActorRegistry.registerDefaults()
         manifest = try? LevelLoader.manifest(dir: resources)
         if save.data.settings.fullscreen && options.screenshot == nil { window.toggleFullScreen(nil) }
+        audio = AudioSystem(music: save.data.settings.music, sfx: save.data.settings.sfx)
     }
 
-    var audio: AudioSystem? = nil
+    var audio: AudioSystem?
 
     func start() {
         if let l = options.level { goLevel(l) } else { goTitle() }

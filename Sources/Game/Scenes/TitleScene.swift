@@ -16,6 +16,7 @@ final class TitleScene: GameScene {
         addChild(pom)
         addChild(Snow.layers(intensity: 1, size: size))
         pomState.body.onGround = true
+        router.audio?.playMusic("title")
     }
     override func tick(input: InputState, dt: Double) {
         pom.sync(pomState, events: [], dt: dt)
