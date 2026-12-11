@@ -87,7 +87,7 @@ final class PauseOverlay: SKNode {
     func showControls() {
         mode = 1; mainMenu.isHidden = true
         let n = SKNode()
-        let rows = [("Move", "Arrows / WASD", "Stick / D-pad"), ("Jump", "Space / Z", "Ⓐ"), ("Snowball Roll", "X / Shift", "Ⓧ"),
+        let rows = [("Move", "Arrows / WASD", "Stick / D-pad"), ("Jump", "Space / Z / W / ↑", "Ⓐ"), ("Snowball Roll", "X / Shift / S / ↓", "Ⓧ"),
                     ("Scarf Whip", "C", "Ⓑ"), ("Pause", "Esc / P", "Menu"), ("Drop through", "Down + Jump", "Down + Ⓐ")]
         for (i, r) in rows.enumerated() {
             let y = CGFloat(120 - i * 52)

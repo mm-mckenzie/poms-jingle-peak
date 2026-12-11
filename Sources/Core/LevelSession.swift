@@ -110,7 +110,7 @@ public final class LevelSession: ActorWorld {
     func fixedStep(_ input: InputState) {
         let dt = Tuning.step
         time += dt
-        jumpHeld = input.jumpHeld
+        jumpHeld = input.jumpHeld || input.altJumpHeld
         if let t = deathTimer {
             deathTimer = t - dt
             if deathTimer! <= 0 { respawn() }

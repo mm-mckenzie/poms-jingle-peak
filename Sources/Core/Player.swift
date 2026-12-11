@@ -86,7 +86,29 @@ public struct Pom {
 
     // MARK: - Step
 
-    public mutating func step(_ input: InputState, dt: Double, map: inout TileMap, ropes: inout [Rope], windLift: Double) -> [PomEvent] {
+    /// Folds the W/Up and S/Down keys into jump and roll where they don't already mean something else.
+    func resolvingAltKeys(_ i: InputState) -> InputState {
+        var r = i
+        switch state {
+        case .climbing, .dead:
+            break                                   // Up/Down climb the rope; only Space jumps off
+        case .swinging:
+            r.jumpPressed = r.jumpPressed || i.altJumpPressed
+            r.jumpHeld = r.jumpHeld || i.altJumpHeld
+        case .normal, .rolling:
+            r.jumpPressed = r.jumpPressed || i.altJumpPressed
+            r.jumpHeld = r.jumpHeld || i.altJumpHeld
+            let onPlatform = body.onGround && body.groundTile == .oneWay
+            if !onPlatform {                        // on a candy-cane platform Down means "drop through"
+                r.rollPressed = r.rollPressed || i.altRollPressed
+                r.rollHeld = r.rollHeld || i.altRollHeld
+            }
+        }
+        return r
+    }
+
+    public mutating func step(_ rawInput: InputState, dt: Double, map: inout TileMap, ropes: inout [Rope], windLift: Double) -> [PomEvent] {
+        let input = resolvingAltKeys(rawInput)
         var ev = pending; pending = []
         if invuln > 0 { invuln -= dt }
         if whipTimer > 0 { whipTimer -= dt }

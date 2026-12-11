@@ -5,6 +5,10 @@ public struct InputState: Equatable {
     public var moveX = 0.0, moveY = 0.0
     public var jumpHeld = false, rollHeld = false, whipHeld = false, pauseHeld = false
     public var jumpPressed = false, rollPressed = false, whipPressed = false, pausePressed = false
+    /// W/Up and S/Down: extra jump and roll keys. Pom decides when they count (not while climbing; Down
+    /// stays "drop through" on one-way platforms), and menus ignore them.
+    public var altJumpHeld = false, altRollHeld = false
+    public var altJumpPressed = false, altRollPressed = false
     public init() {}
 
     /// Combine two devices: the stronger axis wins, buttons OR together.
@@ -16,6 +20,8 @@ public struct InputState: Equatable {
         m.rollHeld = a.rollHeld || b.rollHeld
         m.whipHeld = a.whipHeld || b.whipHeld
         m.pauseHeld = a.pauseHeld || b.pauseHeld
+        m.altJumpHeld = a.altJumpHeld || b.altJumpHeld
+        m.altRollHeld = a.altRollHeld || b.altRollHeld
         return m
     }
 
@@ -26,6 +32,8 @@ public struct InputState: Equatable {
         s.rollPressed = rollHeld && !p.rollHeld
         s.whipPressed = whipHeld && !p.whipHeld
         s.pausePressed = pauseHeld && !p.pauseHeld
+        s.altJumpPressed = altJumpHeld && !p.altJumpHeld
+        s.altRollPressed = altRollHeld && !p.altRollHeld
         return s
     }
 }

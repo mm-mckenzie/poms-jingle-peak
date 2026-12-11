@@ -51,6 +51,8 @@ final class InputManager {
         kb.jumpHeld = keys.contains(K.space) || keys.contains(K.z)
         kb.rollHeld = keys.contains(K.x) || keys.contains(K.shiftL) || keys.contains(K.shiftR)
         kb.whipHeld = keys.contains(K.c)
+        kb.altJumpHeld = u                      // W / Up also jump
+        kb.altRollHeld = dn                     // S / Down also roll
         kb.pauseHeld = keys.contains(K.esc) || keys.contains(K.p)
         confirmHeld = keys.contains(K.ret) || keys.contains(K.enter)
 
