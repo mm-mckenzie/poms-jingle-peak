@@ -36,7 +36,7 @@ final class Avalanche: Actor {
         if front >= endX { front = endX; alive = false; return }
         box = AABB(x: front - 4000, y: -1000, w: 4000, h: 100_000)
     }
-    override func pomTouched(world: ActorWorld, stomp: Bool) { world.pom.kill() }
+    override func pomTouched(world: ActorWorld, stomp: Bool) { if active { world.pom.kill() } }
 }
 
 /// Icicle that shakes when Pom is near, then drops. props boss=1: falls after a fixed telegraph.
