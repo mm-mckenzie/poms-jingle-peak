@@ -9,6 +9,7 @@ final class MapScene: GameScene {
     var pomState = Pom(at: .zero)
     var nameLabel: SKNode?
     var lastAxis = 0
+    var mapPos: CGPoint?
 
     override func didMove(to view: SKView) {
         backgroundColor = Palette.nightSky
@@ -83,9 +84,11 @@ final class MapScene: GameScene {
         if !points.isEmpty {
             let target = points[index]
             pom.sync(pomState, events: [], dt: dt)
-            let cur = pom.position
-            pom.position = CGPoint(x: cur.x + (target.x - 34 - cur.x) * CGFloat(min(1, dt * 10)), y: cur.y + (target.y - cur.y) * CGFloat(min(1, dt * 10)))
-            if pom.position == .zero { pom.position = CGPoint(x: target.x - 34, y: target.y) }
+            let goal = CGPoint(x: target.x - 34, y: target.y)
+            if mapPos == nil { mapPos = goal }
+            let k = CGFloat(min(1, dt * 8))
+            mapPos = CGPoint(x: mapPos!.x + (goal.x - mapPos!.x) * k, y: mapPos!.y + (goal.y - mapPos!.y) * k)
+            pom.position = mapPos!
         }
         let axis = input.moveX > 0.5 ? 1 : (input.moveX < -0.5 ? -1 : 0)
         if axis != 0 && axis != lastAxis, let m = router.manifest {

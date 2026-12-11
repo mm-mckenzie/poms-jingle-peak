@@ -123,6 +123,16 @@ public enum Reachability {
             switch n {
             case .ground(let c, let r):
                 jumpsFrom(c, r, checkArc: true)
+                // Snowball roll: slide along the floor through 1-tile-high gaps to the next standing spot.
+                for dir in [-1, 1] {
+                    var c2 = c + dir
+                    while abs(c2 - c) <= 12, c2 >= 0, c2 < map.width {
+                        let x = ctx(c2)
+                        if solid(c2, r, x) || map.tile(c2, r) == .spikes || !(solid(c2, r - 1, x) || map.tile(c2, r - 1) == .oneWay) { break }
+                        if standable(c2, r, x) { visit(.ground(c2, r)); break }
+                        c2 += dir
+                    }
+                }
             case .rope(let i, let c, _):
                 let rp = ropes[i]; let top = Int(rp.at[1]), len = Int(rp.length.rounded())
                 for rr in (top - len + 1)...top { visit(.rope(i, c, rr)) }
@@ -153,7 +163,13 @@ public enum Reachability {
             switch n {
             case .ground(let c, let r): grounds.append((c, r))
             case .rope(_, let c, let r): others.append((c, r))
-            case .swing(let i): let rp = ropes[i]; others.append((Int(rp.at[0]), Int(rp.at[1]) - Int(rp.length.rounded())))
+            case .swing(let i):
+                // Pom hangs from the rope tip, which sweeps an arc up to the pendulum clamp (±1.35 rad).
+                let rp = ropes[i]
+                for k in -6...6 {
+                    let th = Double(k) / 6 * 1.3
+                    others.append((Int((rp.at[0] + rp.length * sin(th)).rounded()), Int((rp.at[1] - rp.length * cos(th)).rounded())))
+                }
             case .air(let c, let r): others.append((c, r))
             }
         }
