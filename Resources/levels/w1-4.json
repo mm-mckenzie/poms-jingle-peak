@@ -1,0 +1,33 @@
+{
+  "id": "w1-4",
+  "name": "Old Drift on the Treetop",
+  "theme": "treetop",
+  "music": "boss",
+  "snow": 1.4,
+  "start": [3, 1],
+  "goal": [17, 1],
+  "checkpoints": [
+
+  ],
+  "actors": [
+    {"type": "oldDrift", "at": [10, 9], "props": {"floorY": 1}},
+    {"type": "goldenOrnament", "at": [4.5, 5.5], "props": {"index": 0}},
+    {"type": "goldenOrnament", "at": [15.5, 5.5], "props": {"index": 1}},
+    {"type": "goldenOrnament", "at": [9.5, 8], "props": {"index": 2}},
+    {"type": "peppermint", "at": [3.0, 4.5]},
+    {"type": "peppermint", "at": [4.0, 4.5]},
+    {"type": "peppermint", "at": [5.0, 4.5]},
+    {"type": "peppermint", "at": [6.0, 4.5]},
+    {"type": "peppermint", "at": [14.0, 4.5]},
+    {"type": "peppermint", "at": [15.0, 4.5]},
+    {"type": "peppermint", "at": [16.0, 4.5]},
+    {"type": "peppermint", "at": [17.0, 4.5]}
+  ],
+  "ropes": [
+
+  ],
+  "sections": [
+
+  ],
+  "boss": true
+}

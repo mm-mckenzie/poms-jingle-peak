@@ -10,6 +10,7 @@ struct DebugOptions {
     var scene: String?
     var inputScript: [(InputState, Double)] = []
     var startAt: [Double]?
+    var defeatBoss = false
 
     static func parse(_ args: [String]) -> DebugOptions {
         var o = DebugOptions()
@@ -23,6 +24,7 @@ struct DebugOptions {
             case "--frames": o.frames = Int(next ?? "") ?? 60; i += 1
             case "--scene": o.scene = next; i += 1
             case "--autoplay": o.autoplay = true
+            case "--defeat-boss": o.defeatBoss = true
             case "--audio-report": AudioReport.run(); exit(0)
             case "--at": o.startAt = (next ?? "").split(separator: ",").compactMap { Double($0) }; i += 1
             case "--input": o.inputScript = DebugOptions.parseScript(next ?? ""); i += 1

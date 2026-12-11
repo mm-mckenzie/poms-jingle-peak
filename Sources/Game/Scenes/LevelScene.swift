@@ -19,6 +19,10 @@ final class LevelScene: GameScene {
     var isPausedGame = false
     var pauseOverlay: SKNode?
     var completeTimer: Double?
+    /// Boss victory sequence clock (nil until Old Drift is defeated).
+    var victoryT: Double?
+    var treeStar: SKSpriteNode?
+    var presentNode: SKSpriteNode?
     var t = 0.0
     var snowLevel = 0.0
 
@@ -57,7 +61,37 @@ final class LevelScene: GameScene {
         world.addChild(pomNode)
         router.input.onControllerDisconnected = { [weak self] in self?.setPaused(true) }
         router.audio?.playMusic(session.def.data.music)
+        if session.isBoss {
+            let star = SKSpriteNode(texture: EnemyArt.treeStar(lit: false), size: CGSize(width: 140, height: 140))
+            star.position = CGPoint(x: session.map.pixelWidth / 2, y: session.map.pixelHeight - 130)
+            star.zPosition = 5; world.addChild(star); treeStar = star
+        }
         syncVisuals(events: [], dt: 0)
+    }
+
+    /// After the last hit: Pom walks to Old Drift, gives him a present, and the treetop star lights up.
+    func victoryInput(dt: Double) -> InputState {
+        var inp = InputState()
+        guard let vt = victoryT, let drift = session.actors.first(where: { $0.kind == "oldDrift" }) else { return inp }
+        victoryT = vt + dt
+        let dx = drift.box.center.x - session.pom.body.box.center.x
+        if abs(dx) > 1.2 * Tuning.tile { inp.moveX = dx > 0 ? 0.55 : -0.55 }
+        if vt < 1.0 && vt + dt >= 1.0 {
+            let gift = SKSpriteNode(texture: PropArt.present(1).texture, size: CGSize(width: 56, height: 58))
+            gift.position = CGPoint(x: session.pom.body.box.center.x, y: session.pom.body.box.maxY + 20); gift.zPosition = 45
+            world.addChild(gift); presentNode = gift
+            let target = CGPoint(x: drift.box.center.x, y: drift.box.minY + 40)
+            gift.run(.sequence([.group([.move(to: target, duration: 0.8), .rotate(byAngle: .pi * 2, duration: 0.8)]), .scale(to: 1.3, duration: 0.15), .scale(to: 1, duration: 0.15)]))
+            router.audio?.play(.menuSelect)
+        }
+        if vt < 2.0 && vt + dt >= 2.0, let star = treeStar {
+            star.texture = EnemyArt.treeStar(lit: true)
+            star.run(.sequence([.scale(to: 1.35, duration: 0.2), .scale(to: 1, duration: 0.25)]))
+            star.run(.repeatForever(.sequence([.fadeAlpha(to: 0.8, duration: 0.5), .fadeAlpha(to: 1, duration: 0.5)])))
+            sparkleBurst(at: Vec2(x: Double(star.position.x), y: Double(star.position.y)), color: Palette.gold)
+            router.audio?.play(.ornament)
+        }
+        return inp
     }
 
     override func willMove(from view: SKView) { router.input.onControllerDisconnected = nil }
@@ -66,7 +100,11 @@ final class LevelScene: GameScene {
         t += dt
         if input.pausePressed && completeTimer == nil { setPaused(!isPausedGame); return }
         if isPausedGame { (pauseOverlay as? PauseOverlay)?.tick(input: input, confirm: router.input.confirmPressed, back: router.input.backPressed); return }
-        session.step(input, dt: dt)
+        if router.options.defeatBoss, victoryT == nil, t > 1.0, let d = session.actors.first(where: { $0 is OldDrift }) as? OldDrift, d.hits < 3 {
+            for _ in 0..<(3 - d.hits) { d.hit(world: session) }   // debug: --defeat-boss
+            handle([.bossDefeated])   // hit() emitted outside step(), so deliver the event here
+        }
+        session.step(victoryT != nil ? victoryInput(dt: dt) : input, dt: dt)
         let ev = session.events
         handle(ev)
         let pomEvents = ev.compactMap { e -> PomEvent? in if case .pom(let p) = e { return p }; return nil }
@@ -82,7 +120,11 @@ final class LevelScene: GameScene {
         for e in events {
             router.audio?.handle(e)
             switch e {
-            case .levelComplete: if !session.isBoss { completeTimer = 1.2 } else { completeTimer = 0.1 }
+            case .levelComplete: completeTimer = session.isBoss ? 1.6 : 1.2
+            case .bossDefeated:
+                victoryT = 0
+                // Clear the remaining hazards so the celebration is safe.
+                for a in session.actors where a.kind == "fallingIcicle" || a.kind == "giantSnowball" { a.alive = false }
             case .pom(.smashed): smashed.append(contentsOf: [])
             case .respawned:
                 for (id, n) in actorNodes where !session.actors.contains(where: { ObjectIdentifier($0) == id }) { n.removeFromParent(); actorNodes[id] = nil }

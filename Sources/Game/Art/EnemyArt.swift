@@ -197,6 +197,20 @@ enum EnemyArt {
             c.circle(CGPoint(x: 32, y: 70), 3.5, fill: Palette.outline, width: 0)
         }
     }
+    /// The star on top of the giant tree: dull gold until Old Drift is cheered up, then shining.
+    static func treeStar(lit: Bool) -> SKTexture {
+        tc.texture("pk.treestar\(lit)", size: CGSize(width: 140, height: 140)) { c in
+            let cx: CGFloat = 70, cy: CGFloat = 70
+            if lit { c.glow(CGPoint(x: cx, y: cy), 66, color: Palette.gold, alpha: 0.95) }
+            var pts: [CGPoint] = []
+            for i in 0..<10 {
+                let a = CGFloat(i) * .pi / 5 + .pi / 2, r: CGFloat = i % 2 == 0 ? 44 : 19
+                pts.append(CGPoint(x: cx + cos(a) * r, y: cy + sin(a) * r))
+            }
+            c.poly(pts, fill: lit ? Palette.gold : SKColor(hex: 0x8C7A4E), width: 4)
+            if lit { c.circle(CGPoint(x: cx - 8, y: cy + 10), 5, fill: .white, width: 0) }
+        }
+    }
     static func goal() -> SKTexture {
         tc.texture("pk.goal", size: CGSize(width: 140, height: 200)) { c in
             // delivery chimney with wreath and a glowing star
