@@ -1,0 +1,156 @@
+import SpriteKit
+
+/// Maps actor kinds to nodes and keeps them in sync with the simulation.
+enum ActorViews {
+    static func make(_ a: Actor) -> SKNode {
+        let n = SKNode()
+        func sprite(_ tex: SKTexture, _ size: CGSize, anchorY: CGFloat = 0) -> SKSpriteNode {
+            let s = SKSpriteNode(texture: tex, size: size); s.anchorPoint = CGPoint(x: 0.5, y: anchorY); s.name = "sprite"; return s
+        }
+        switch a.kind {
+        case "grumpyGift": n.addChild(sprite(EnemyArt.grumpyGift(frame: 0), CGSize(width: 72, height: 72)))
+        case "hollyHedgehog": n.addChild(sprite(EnemyArt.hollyHedgehog(frame: 0), CGSize(width: 76, height: 62)))
+        case "jingleBat": n.addChild(sprite(EnemyArt.jingleBat(frame: 0), CGSize(width: 96, height: 64)))
+        case "fruitcakeBlob": n.addChild(sprite(EnemyArt.fruitcake(small: false), CGSize(width: 72, height: 62)))
+        case "fruitcakeCrumb": n.addChild(sprite(EnemyArt.fruitcake(small: true), CGSize(width: 40, height: 34)))
+        case "peppermint": n.addChild(sprite(EnemyArt.peppermint(), CGSize(width: 36, height: 36), anchorY: 0.5))
+        case "goldenOrnament": n.addChild(sprite(EnemyArt.ornament(), CGSize(width: 56, height: 64), anchorY: 0.5))
+        case "powerupGift":
+            let p: PowerKind = (a.props["power"] ?? 0) >= 1 ? .rocketSled : .gustScarf
+            n.addChild(sprite(EnemyArt.powerGift(p), CGSize(width: 96, height: 96), anchorY: 0.1))
+        case "checkpoint": n.addChild(sprite(EnemyArt.checkpoint(lit: false), CGSize(width: 64, height: 140)))
+        case "goal": n.addChild(sprite(EnemyArt.goal(), CGSize(width: 140, height: 200)))
+        case "giantSnowball": n.addChild(sprite(EnemyArt.snowball(), CGSize(width: 104, height: 104), anchorY: 0.5))
+        case "fallingIcicle": n.addChild(sprite(EnemyArt.icicle(), CGSize(width: 36, height: 68)))
+        case "avalanche":
+            let s = sprite(EnemyArt.avalancheFront(), CGSize(width: 260, height: 1600)); s.anchorPoint = CGPoint(x: 1, y: 0.5)
+            let wall = SKSpriteNode(color: Palette.snowWhite, size: CGSize(width: 3000, height: 1600)); wall.anchorPoint = CGPoint(x: 1, y: 0.5)
+            wall.position.x = -250
+            n.addChild(wall); n.addChild(s)
+        case "windZone":
+            let w = CGFloat(a.box.w), h = CGFloat(a.box.h)
+            let e = SKEmitterNode()
+            e.particleTexture = EnemyArt.windStreak()
+            e.particleBirthRate = w / 64 * 14; e.particleLifetime = Double(h / 420)
+            e.particlePositionRange = CGVector(dx: w, dy: 0); e.position = CGPoint(x: w / 2, y: 0)
+            e.emissionAngle = .pi / 2; e.particleSpeed = 420; e.particleAlpha = 0.5; e.particleAlphaSpeed = -0.4
+            e.particleScale = 0.7; e.particleScaleRange = 0.3
+            n.addChild(e)
+            let glow = SKSpriteNode(color: SKColor.white.withAlphaComponent(0.06), size: CGSize(width: w, height: h)); glow.anchorPoint = .zero
+            n.addChild(glow)
+        case "oldDrift": n.addChild(sprite(EnemyArt.oldDrift(mood: 0), CGSize(width: 240, height: 190), anchorY: 0.12))
+        default:
+            NSLog("PomsJinglePeak: no view for actor kind \(a.kind)")
+            n.addChild(SKSpriteNode(color: .magenta, size: CGSize(width: a.box.w, height: a.box.h)))
+        }
+        n.zPosition = a.kind == "windZone" ? -3 : (a.kind == "avalanche" ? 80 : 10)
+        return n
+    }
+
+    static func sync(_ n: SKNode, _ a: Actor, t: Double) {
+        n.isHidden = !a.alive && a.kind != "checkpoint"
+        let b = a.box
+        if a.kind == "windZone" { n.position = CGPoint(x: b.minX, y: b.minY); return }
+        if a.kind == "avalanche" {
+            n.position = CGPoint(x: b.maxX, y: 640)
+            n.isHidden = !(a as! Avalanche).active || !a.alive
+            return
+        }
+        guard let s = n.childNode(withName: "sprite") as? SKSpriteNode else { return }
+        switch a.kind {
+        case "peppermint", "goldenOrnament":
+            n.position = CGPoint(x: b.center.x, y: b.center.y + sin(t * 3 + b.minX * 0.01) * 4)
+            if a.kind == "goldenOrnament" { s.zRotation = CGFloat(sin(t * 2) * 0.15) }
+        case "giantSnowball":
+            n.position = CGPoint(x: b.center.x, y: b.center.y)
+            s.zRotation -= CGFloat(a.vel.x / 52 / 60)
+        case "powerupGift":
+            n.position = CGPoint(x: b.center.x, y: b.minY + sin(t * 2.5) * 5)
+        case "checkpoint":
+            n.position = CGPoint(x: b.center.x, y: b.minY)
+            if (a as! Checkpoint).reached && s.userData?["lit"] == nil {
+                s.texture = EnemyArt.checkpoint(lit: true); s.userData = ["lit": true]
+            }
+        case "fallingIcicle":
+            var x = b.center.x
+            if case .shaking = (a as! FallingIcicle).phase { x += sin(t * 60) * 2 }
+            n.position = CGPoint(x: x, y: b.minY)
+        case "oldDrift":
+            let d = a as! OldDrift
+            n.position = CGPoint(x: b.center.x, y: b.minY + sin(t * 2) * 6)
+            var mood = min(d.hits, 2)
+            if case .defeated = d.phase { mood = 3 }; if case .done = d.phase { mood = 3 }
+            if s.userData?["mood"] as? Int != mood { s.texture = EnemyArt.oldDrift(mood: mood); s.userData = ["mood": mood] }
+            switch d.phase {
+            case .snowballTell(let r): let k = 1 + 0.18 * (1 - r / 0.6); s.setScale(CGFloat(k))   // inhale
+            case .iciclesTell: s.setScale(1); s.colorBlendFactor = CGFloat(0.4 + 0.3 * sin(t * 30)); s.color = Palette.ice
+            case .flinch: s.setScale(1); s.zRotation = CGFloat(sin(t * 40) * 0.08); s.colorBlendFactor = 0.5; s.color = .white
+            default: s.setScale(1); s.zRotation = 0; s.colorBlendFactor = 0
+            }
+        default:
+            n.position = CGPoint(x: b.center.x, y: b.minY)
+            if a.isEnemy {
+                s.xScale = CGFloat(a.facing >= 0 ? 1 : -1) * abs(s.xScale)
+                let frame = Int(t * 6) % 2
+                switch a.kind {
+                case "grumpyGift": s.texture = EnemyArt.grumpyGift(frame: frame)
+                case "hollyHedgehog": s.texture = EnemyArt.hollyHedgehog(frame: frame)
+                case "jingleBat": s.texture = EnemyArt.jingleBat(frame: Int(t * 10) % 2)
+                default: break
+                }
+            }
+        }
+    }
+}
+
+/// Draws a rope: tinsel for climbing ropes, a string of lights for swinging garlands.
+final class RopeNode: SKNode {
+    let line = SKShapeNode()
+    var bulbs: [SKShapeNode] = []
+    let kind: Rope.Kind
+
+    init(rope: Rope) {
+        kind = rope.kind
+        super.init()
+        line.lineWidth = rope.kind == .climb ? 7 : 4
+        line.strokeColor = rope.kind == .climb ? Palette.gold : Palette.holly
+        line.lineCap = .round
+        addChild(line)
+        let anchor = SKShapeNode(circleOfRadius: 8)
+        anchor.fillColor = Palette.navy; anchor.strokeColor = Palette.outline; anchor.lineWidth = 3
+        anchor.position = CGPoint(x: rope.anchor.x, y: rope.anchor.y)
+        addChild(anchor)
+        if rope.kind == .swing {
+            let count = max(3, Int(rope.length / 40))
+            for i in 0..<count {
+                let b = SKShapeNode(circleOfRadius: 6)
+                b.fillColor = [Palette.candyRed, Palette.gold, Palette.ice, Palette.holly][i % 4]
+                b.strokeColor = Palette.outline; b.lineWidth = 2
+                b.glowWidth = 4
+                addChild(b); bulbs.append(b)
+            }
+        }
+        zPosition = 5
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func sync(_ rope: Rope, t: Double) {
+        let a = CGPoint(x: rope.anchor.x, y: rope.anchor.y)
+        let tip: CGPoint
+        if rope.kind == .swing { let p = rope.pendulum.tip(anchor: rope.anchor); tip = CGPoint(x: p.x, y: p.y) }
+        else { tip = CGPoint(x: a.x, y: a.y - rope.length) }
+        let path = CGMutablePath()
+        path.move(to: a)
+        if rope.kind == .climb {
+            var y = a.y
+            var flip: CGFloat = 1
+            while y > tip.y { y -= 12; path.addLine(to: CGPoint(x: a.x + 3 * flip, y: max(y, tip.y))); flip = -flip }
+        } else { path.addLine(to: tip) }
+        line.path = path
+        for (i, b) in bulbs.enumerated() {
+            let f = CGFloat(i + 1) / CGFloat(bulbs.count)
+            b.position = CGPoint(x: a.x + (tip.x - a.x) * f, y: a.y + (tip.y - a.y) * f)
+            b.alpha = 0.7 + 0.3 * CGFloat(sin(t * 4 + Double(i)))
+        }
+    }
+}

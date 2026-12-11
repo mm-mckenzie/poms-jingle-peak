@@ -1,0 +1,20 @@
+{ "id": "test", "name": "Test Level", "theme": "village", "music": "village", "snow": 0.7,
+  "start": [2, 1], "goal": [86, 1],
+  "checkpoints": [[26, 1]],
+  "actors": [
+    { "type": "grumpyGift", "at": [8, 1] },
+    { "type": "hollyHedgehog", "at": [18, 1] },
+    { "type": "jingleBat", "at": [30, 6] },
+    { "type": "fruitcakeBlob", "at": [37, 3] },
+    { "type": "peppermint", "at": [5, 2] }, { "type": "peppermint", "at": [6, 2] }, { "type": "peppermint", "at": [7, 2] },
+    { "type": "goldenOrnament", "at": [29, 5], "props": { "index": 0 } },
+    { "type": "fallingIcicle", "at": [45, 8] },
+    { "type": "powerupGift", "at": [43, 1], "props": { "power": 0 } },
+    { "type": "windZone", "at": [51, 0], "props": { "w": 3, "h": 9 } },
+    { "type": "powerupGift", "at": [60, 1], "props": { "power": 1 } },
+    { "type": "goldenOrnament", "at": [53, 8], "props": { "index": 1 } },
+    { "type": "goldenOrnament", "at": [75, 2], "props": { "index": 2 } }
+  ],
+  "ropes": [ { "kind": "climb", "at": [22, 7], "length": 5 }, { "kind": "swing", "at": [12, 8], "length": 4 } ],
+  "sections": [ { "power": "gustScarf", "start": [42, 1], "endX": 56 }, { "power": "rocketSled", "start": [59, 1], "endX": 80 } ],
+  "boss": false }

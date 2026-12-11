@@ -1,0 +1,250 @@
+import SpriteKit
+
+/// Original enemy and object designs, drawn in the thick-outline cartoon style.
+enum EnemyArt {
+    static let tc = TextureCache.shared
+
+    static func angryEyes(_ c: CGContext, _ cx: CGFloat, _ cy: CGFloat, spacing: CGFloat = 14) {
+        for s in [-1.0, 1.0] {
+            let x = cx + CGFloat(s) * spacing / 2
+            c.circle(CGPoint(x: x, y: cy), 5, fill: .white, width: 2.5)
+            c.circle(CGPoint(x: x + 1, y: cy - 1), 2.5, fill: Palette.coal, width: 0)
+            c.line(CGPoint(x: x - 6 * CGFloat(s), y: cy + 9), CGPoint(x: x + 4 * CGFloat(s), y: cy + 5), color: Palette.outline, width: 3)
+        }
+    }
+
+    static func grumpyGift(frame: Int) -> SKTexture {
+        tc.texture("en.gift\(frame)", size: CGSize(width: 72, height: 72)) { c in
+            let footY: CGFloat = frame == 0 ? 4 : 7
+            c.ellipse(CGRect(x: 14, y: footY, width: 16, height: 10), fill: Palette.coal, width: 2)
+            c.ellipse(CGRect(x: 42, y: 11 - footY, width: 16, height: 10), fill: Palette.coal, width: 2)
+            c.roundRect(CGRect(x: 8, y: 10, width: 56, height: 46), 6, fill: Palette.candyRed)
+            c.setFillColor(Palette.gold.cgColor); c.fill(CGRect(x: 32, y: 12, width: 8, height: 42))
+            c.roundRect(CGRect(x: 5, y: 44, width: 62, height: 14), 4, fill: Palette.candyRed)
+            c.setFillColor(Palette.gold.cgColor); c.fill(CGRect(x: 32, y: 46, width: 8, height: 10))
+            c.ellipse(CGRect(x: 18, y: 56, width: 18, height: 12), fill: Palette.gold, width: 3)
+            c.ellipse(CGRect(x: 36, y: 56, width: 18, height: 12), fill: Palette.gold, width: 3)
+            angryEyes(c, 36, 32, spacing: 24)
+            c.line(CGPoint(x: 28, y: 18), CGPoint(x: 44, y: 18), color: Palette.outline, width: 3)
+        }
+    }
+    static func hollyHedgehog(frame: Int) -> SKTexture {
+        tc.texture("en.hedge\(frame)", size: CGSize(width: 76, height: 62)) { c in
+            // holly-leaf spikes
+            for i in 0..<7 {
+                let a = CGFloat.pi * (0.15 + 0.7 * CGFloat(i) / 6)
+                let cx = 38 - cos(a) * 26, cy = 22 + sin(a) * 22
+                c.poly([CGPoint(x: cx - 7, y: cy), CGPoint(x: cx + cos(a) * -18, y: cy + sin(a) * 18), CGPoint(x: cx + 7, y: cy)], fill: Palette.holly, width: 3)
+            }
+            c.ellipse(CGRect(x: 10, y: 6, width: 56, height: 40), fill: SKColor(hex: 0x8A5A3A))
+            c.ellipse(CGRect(x: 40, y: 8, width: 30, height: 26), fill: SKColor(hex: 0xE8C39A))
+            c.circle(CGPoint(x: 68, y: 20), 6, fill: Palette.berry, width: 2.5)
+            c.circle(CGPoint(x: 52, y: 26), 4, fill: Palette.coal, width: 0)
+            c.line(CGPoint(x: 46, y: 33), CGPoint(x: 56, y: 30), color: Palette.outline, width: 3)
+            let fy: CGFloat = frame == 0 ? 2 : 4
+            c.ellipse(CGRect(x: 18, y: fy, width: 12, height: 8), fill: SKColor(hex: 0x5A3A26), width: 2)
+            c.ellipse(CGRect(x: 44, y: 6 - fy, width: 12, height: 8), fill: SKColor(hex: 0x5A3A26), width: 2)
+        }
+    }
+    static func jingleBat(frame: Int) -> SKTexture {
+        tc.texture("en.bat\(frame)", size: CGSize(width: 96, height: 64)) { c in
+            let up = frame == 0
+            for s in [-1.0, 1.0] {
+                let sx = CGFloat(s)
+                let p = CGMutablePath()
+                p.move(to: CGPoint(x: 48 + sx * 10, y: 34))
+                p.addLine(to: CGPoint(x: 48 + sx * 44, y: up ? 56 : 18))
+                p.addLine(to: CGPoint(x: 48 + sx * 34, y: up ? 40 : 14))
+                p.addLine(to: CGPoint(x: 48 + sx * 26, y: up ? 46 : 8))
+                p.addLine(to: CGPoint(x: 48 + sx * 16, y: 26))
+                p.closeSubpath()
+                c.fillStroke(p, fill: Palette.navy)
+            }
+            // golden bell body
+            let b = CGMutablePath()
+            b.move(to: CGPoint(x: 32, y: 14)); b.addLine(to: CGPoint(x: 64, y: 14))
+            b.addCurve(to: CGPoint(x: 48, y: 52), control1: CGPoint(x: 62, y: 34), control2: CGPoint(x: 60, y: 52))
+            b.addCurve(to: CGPoint(x: 32, y: 14), control1: CGPoint(x: 36, y: 52), control2: CGPoint(x: 34, y: 34))
+            c.fillStroke(b, fill: Palette.gold)
+            c.circle(CGPoint(x: 48, y: 11), 5, fill: Palette.gold, width: 2.5)
+            c.poly([CGPoint(x: 38, y: 48), CGPoint(x: 42, y: 60), CGPoint(x: 45, y: 50)], fill: Palette.navy, width: 2)
+            c.poly([CGPoint(x: 58, y: 48), CGPoint(x: 54, y: 60), CGPoint(x: 51, y: 50)], fill: Palette.navy, width: 2)
+            angryEyes(c, 48, 32, spacing: 12)
+        }
+    }
+    static func fruitcake(small: Bool) -> SKTexture {
+        let s = small ? CGSize(width: 40, height: 34) : CGSize(width: 72, height: 62)
+        return tc.texture(small ? "en.crumb" : "en.cake", size: s) { c in
+            let k = s.width / 72
+            c.ellipse(CGRect(x: 4 * k, y: 3 * k, width: 64 * k, height: 50 * k), fill: Palette.cake)
+            // icing drip
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: 10 * k, y: 38 * k))
+            p.addQuadCurve(to: CGPoint(x: 62 * k, y: 38 * k), control: CGPoint(x: 36 * k, y: 62 * k))
+            p.addLine(to: CGPoint(x: 54 * k, y: 30 * k))
+            p.addQuadCurve(to: CGPoint(x: 44 * k, y: 32 * k), control: CGPoint(x: 49 * k, y: 22 * k))
+            p.addLine(to: CGPoint(x: 24 * k, y: 32 * k))
+            p.addQuadCurve(to: CGPoint(x: 14 * k, y: 30 * k), control: CGPoint(x: 18 * k, y: 22 * k))
+            p.closeSubpath()
+            c.fillStroke(p, fill: Palette.icing, width: 3 * k + 1)
+            for (i, col) in [Palette.candyRed, Palette.holly, Palette.gold, Palette.candyRed].enumerated() {
+                c.roundRect(CGRect(x: (14 + CGFloat(i) * 12) * k, y: (12 + CGFloat(i % 2) * 6) * k, width: 7 * k, height: 6 * k), 2, fill: col, width: 1.5)
+            }
+            c.circle(CGPoint(x: 36 * k, y: 56 * k), 5 * k, fill: Palette.berry, width: 2)
+            angryEyes(c, 36 * k, 34 * k, spacing: 18 * k)
+        }
+    }
+    static func snowball() -> SKTexture {
+        tc.texture("en.snowball", size: CGSize(width: 104, height: 104)) { c in
+            c.circle(CGPoint(x: 52, y: 52), 46, fill: Palette.snowWhite)
+            c.setFillColor(Palette.snowShadow.cgColor)
+            c.fillEllipse(in: CGRect(x: 26, y: 16, width: 40, height: 16)); c.fillEllipse(in: CGRect(x: 60, y: 50, width: 20, height: 12))
+            c.circle(CGPoint(x: 40, y: 70), 6, fill: Palette.snowShadow, width: 0)
+        }
+    }
+    static func icicle() -> SKTexture {
+        tc.texture("en.icicle", size: CGSize(width: 36, height: 68)) { c in
+            c.poly([CGPoint(x: 4, y: 66), CGPoint(x: 32, y: 66), CGPoint(x: 18, y: 2)], fill: SKColor(hex: 0xBDE7FA), width: 3)
+            c.line(CGPoint(x: 14, y: 60), CGPoint(x: 17, y: 16), color: .white, width: 2.5)
+        }
+    }
+    static func avalancheFront() -> SKTexture {
+        tc.texture("en.avalanche", size: CGSize(width: 260, height: 720)) { c in
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: 0, y: 0))
+            for y in stride(from: 0, through: 720, by: 60) {
+                p.addLine(to: CGPoint(x: 170 + 50 * sin(CGFloat(y) / 70), y: CGFloat(y)))
+            }
+            p.addLine(to: CGPoint(x: 0, y: 720)); p.closeSubpath()
+            c.fillStroke(p, fill: Palette.snowWhite, width: 6)
+            for i in 0..<14 {
+                let y = CGFloat(i) * 52 + 20, x = 120 + 45 * sin(y / 70)
+                c.circle(CGPoint(x: x, y: y), CGFloat(18 + hash2(i, 3) * 14), fill: Palette.snowShadow, width: 0)
+            }
+            // tumbling presents
+            for i in 0..<5 {
+                let y = CGFloat(60 + i * 140), x = CGFloat(150 + 40 * sin(Double(i)))
+                let col = [Palette.candyRed, Palette.holly, Palette.gold][i % 3]
+                c.saveGState(); c.translateBy(x: x, y: y); c.rotate(by: CGFloat(i) * 0.6)
+                c.roundRect(CGRect(x: -20, y: -18, width: 40, height: 36), 4, fill: col)
+                c.setFillColor(Palette.scarfWhite.cgColor); c.fill(CGRect(x: -4, y: -16, width: 8, height: 32))
+                c.restoreGState()
+            }
+        }
+    }
+    static func peppermint() -> SKTexture {
+        tc.texture("pk.mint", size: CGSize(width: 36, height: 36)) { c in
+            c.circle(CGPoint(x: 18, y: 18), 14, fill: Palette.scarfWhite, width: 3)
+            c.setFillColor(Palette.candyRed.cgColor)
+            for k in 0..<4 {
+                let a = CGFloat(k) * .pi / 2
+                c.move(to: CGPoint(x: 18, y: 18))
+                c.addArc(center: CGPoint(x: 18, y: 18), radius: 12, startAngle: a, endAngle: a + .pi / 4, clockwise: false)
+                c.closePath()
+            }
+            c.fillPath()
+            c.circle(CGPoint(x: 18, y: 18), 14, fill: .clear, width: 3)
+        }
+    }
+    static func ornament() -> SKTexture {
+        tc.texture("pk.ornament", size: CGSize(width: 56, height: 64)) { c in
+            c.glow(CGPoint(x: 28, y: 26), 28, color: Palette.gold, alpha: 0.7)
+            c.circle(CGPoint(x: 28, y: 26), 19, fill: Palette.gold)
+            c.setStrokeColor(SKColor(hex: 0xD99A1E).cgColor); c.setLineWidth(3)
+            c.move(to: CGPoint(x: 11, y: 30)); c.addQuadCurve(to: CGPoint(x: 45, y: 30), control: CGPoint(x: 28, y: 20)); c.strokePath()
+            c.roundRect(CGRect(x: 21, y: 44, width: 14, height: 9), 2, fill: Palette.candyRed, width: 2.5)
+            c.setFillColor(SKColor.white.withAlphaComponent(0.8).cgColor); c.fillEllipse(in: CGRect(x: 16, y: 30, width: 8, height: 10))
+            // star sparkle
+            c.poly([CGPoint(x: 46, y: 58), CGPoint(x: 49, y: 52), CGPoint(x: 55, y: 50), CGPoint(x: 49, y: 48), CGPoint(x: 46, y: 42), CGPoint(x: 43, y: 48), CGPoint(x: 37, y: 50), CGPoint(x: 43, y: 52)], fill: .white, width: 0)
+        }
+    }
+    static func powerGift(_ power: PowerKind) -> SKTexture {
+        tc.texture("pk.gift.\(power.rawValue)", size: CGSize(width: 96, height: 96)) { c in
+            let col = power == .gustScarf ? Palette.ice : Palette.gold
+            c.glow(CGPoint(x: 48, y: 44), 48, color: col, alpha: 0.75)
+            c.roundRect(CGRect(x: 20, y: 14, width: 56, height: 46), 6, fill: power == .gustScarf ? SKColor(hex: 0x5B7BE0) : Palette.candyRed)
+            c.setFillColor(Palette.scarfWhite.cgColor); c.fill(CGRect(x: 44, y: 16, width: 8, height: 42))
+            c.roundRect(CGRect(x: 16, y: 52, width: 64, height: 14), 4, fill: power == .gustScarf ? SKColor(hex: 0x5B7BE0) : Palette.candyRed)
+            c.ellipse(CGRect(x: 28, y: 64, width: 20, height: 14), fill: Palette.scarfWhite, width: 3)
+            c.ellipse(CGRect(x: 48, y: 64, width: 20, height: 14), fill: Palette.scarfWhite, width: 3)
+            // icon: swirl for scarf, flame for sled
+            if power == .gustScarf {
+                c.setStrokeColor(SKColor.white.cgColor); c.setLineWidth(4)
+                c.addArc(center: CGPoint(x: 48, y: 34), radius: 10, startAngle: 0, endAngle: 4.5, clockwise: false); c.strokePath()
+            } else {
+                c.poly([CGPoint(x: 40, y: 22), CGPoint(x: 56, y: 22), CGPoint(x: 48, y: 44)], fill: Palette.gold, width: 2.5)
+            }
+        }
+    }
+    static func checkpoint(lit: Bool) -> SKTexture {
+        tc.texture("pk.check\(lit)", size: CGSize(width: 64, height: 140)) { c in
+            if lit { c.glow(CGPoint(x: 32, y: 112), 34, color: Palette.windowGlow, alpha: 0.8) }
+            c.roundRect(CGRect(x: 28, y: 2, width: 8, height: 100), 3, fill: Palette.candyRed, width: 3)
+            c.setFillColor(Palette.scarfWhite.cgColor)
+            for y in stride(from: 10.0, to: 96, by: 16) { c.fill(CGRect(x: 30, y: y, width: 4, height: 7)) }
+            c.roundRect(CGRect(x: 18, y: 98, width: 28, height: 30), 6, fill: lit ? Palette.windowGlow : Palette.dusk)
+            c.poly([CGPoint(x: 14, y: 128), CGPoint(x: 50, y: 128), CGPoint(x: 32, y: 138)], fill: Palette.holly, width: 3)
+        }
+    }
+    static func goal() -> SKTexture {
+        tc.texture("pk.goal", size: CGSize(width: 140, height: 200)) { c in
+            // delivery chimney with wreath and a glowing star
+            c.glow(CGPoint(x: 70, y: 180), 30, color: Palette.gold, alpha: 0.9)
+            c.roundRect(CGRect(x: 28, y: 2, width: 84, height: 140), 6, fill: SKColor(hex: 0xB5523B))
+            c.setStrokeColor(Palette.outline.withAlphaComponent(0.4).cgColor); c.setLineWidth(2)
+            for y in stride(from: 20.0, to: 140, by: 20) { c.move(to: CGPoint(x: 30, y: y)); c.addLine(to: CGPoint(x: 110, y: y)) }
+            c.strokePath()
+            c.roundRect(CGRect(x: 18, y: 138, width: 104, height: 22), 6, fill: Palette.snowWhite)
+            c.circle(CGPoint(x: 70, y: 80), 26, fill: Palette.holly)
+            c.circle(CGPoint(x: 70, y: 80), 12, fill: SKColor(hex: 0xB5523B), width: 4)
+            for k in 0..<3 { c.circle(CGPoint(x: 60 + CGFloat(k) * 10, y: 60), 4, fill: Palette.berry, width: 1.5) }
+            c.poly([CGPoint(x: 70, y: 196), CGPoint(x: 75, y: 184), CGPoint(x: 88, y: 182), CGPoint(x: 78, y: 174), CGPoint(x: 82, y: 162), CGPoint(x: 70, y: 169), CGPoint(x: 58, y: 162), CGPoint(x: 62, y: 174), CGPoint(x: 52, y: 182), CGPoint(x: 65, y: 184)], fill: Palette.gold, width: 3)
+        }
+    }
+
+    /// Old Drift: a big puffy storm cloud with a pouty face and bushy cloud eyebrows.
+    static func oldDrift(mood: Int) -> SKTexture {
+        tc.texture("boss.drift\(mood)", size: CGSize(width: 240, height: 190)) { c in
+            let body = mood == 3 ? SKColor(hex: 0xD9E4F7) : [Palette.cloud, SKColor(hex: 0x9EB0D2), SKColor(hex: 0xB6C3DE)][min(mood, 2)]
+            let puffs: [(CGFloat, CGFloat, CGFloat)] = [(60, 70, 46), (110, 92, 58), (170, 78, 48), (200, 56, 34), (36, 48, 32), (120, 48, 52)]
+            for (x, y, r) in puffs { c.circle(CGPoint(x: x, y: y), r + 3, fill: Palette.outline, width: 0) }
+            for (x, y, r) in puffs { c.circle(CGPoint(x: x, y: y), r, fill: body, width: 0) }
+            c.setFillColor(Palette.cloudDark.withAlphaComponent(0.35).cgColor)
+            c.fillEllipse(in: CGRect(x: 40, y: 14, width: 160, height: 34))
+            // little cloud arms
+            c.circle(CGPoint(x: 18, y: 90), 16, fill: body); c.circle(CGPoint(x: 222, y: 90), 16, fill: body)
+            // eyebrows
+            let browY: CGFloat = mood == 3 ? 132 : 126
+            for s in [-1.0, 1.0] {
+                let x = 120 + CGFloat(s) * 32
+                let tilt: CGFloat = mood == 3 ? -6 : 8
+                c.ellipse(CGRect(x: x - 20, y: browY - 8 + CGFloat(s) * 0, width: 40, height: 18), fill: Palette.snowWhite)
+                c.line(CGPoint(x: x - 16, y: browY + (s < 0 ? -tilt : tilt) * 0.5), CGPoint(x: x + 16, y: browY - (s < 0 ? -tilt : tilt) * 0.5), color: Palette.outline.withAlphaComponent(0.4), width: 2)
+            }
+            // eyes
+            for s in [-1.0, 1.0] {
+                let x = 120 + CGFloat(s) * 30
+                c.ellipse(CGRect(x: x - 11, y: 96, width: 22, height: 24), fill: .white, width: 3)
+                c.circle(CGPoint(x: x + 2, y: 104), 6, fill: Palette.coal, width: 0)
+            }
+            // mouth: pout, or smile when happy
+            if mood == 3 {
+                let m = CGMutablePath(); m.move(to: CGPoint(x: 100, y: 78)); m.addQuadCurve(to: CGPoint(x: 140, y: 78), control: CGPoint(x: 120, y: 56))
+                c.addPath(m); c.setStrokeColor(Palette.outline.cgColor); c.setLineWidth(5); c.strokePath()
+                c.setFillColor(SKColor(hex: 0xFFB3B3, alpha: 0.8).cgColor)
+                c.fillEllipse(in: CGRect(x: 70, y: 76, width: 22, height: 12)); c.fillEllipse(in: CGRect(x: 148, y: 76, width: 22, height: 12))
+            } else {
+                let m = CGMutablePath(); m.move(to: CGPoint(x: 104, y: 70)); m.addQuadCurve(to: CGPoint(x: 136, y: 70), control: CGPoint(x: 120, y: 86))
+                c.addPath(m); c.setStrokeColor(Palette.outline.cgColor); c.setLineWidth(5); c.strokePath()
+                c.ellipse(CGRect(x: 116, y: 62, width: 10, height: 8), fill: SKColor(hex: 0x6B88C9), width: 2)
+            }
+        }
+    }
+
+    static func windStreak() -> SKTexture {
+        tc.texture("fx.wind", size: CGSize(width: 12, height: 60)) { c in
+            c.setFillColor(SKColor.white.withAlphaComponent(0.6).cgColor)
+            c.fill(CGRect(x: 4, y: 2, width: 4, height: 56))
+        }
+    }
+}

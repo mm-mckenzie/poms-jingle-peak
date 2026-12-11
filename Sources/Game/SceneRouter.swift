@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import SpriteKit
 
 /// Owns shared services and switches between scenes.
@@ -11,6 +12,8 @@ final class SceneRouter {
     let options: DebugOptions
     var manifest: WorldManifest?
     private var framesRendered = 0
+    private var scriptTime = 0.0
+    private var scriptStart: CFTimeInterval = 0
 
     init(view: GameView, window: NSWindow, options: DebugOptions) {
         self.view = view
@@ -23,8 +26,10 @@ final class SceneRouter {
         if save.data.settings.fullscreen && options.screenshot == nil { window.toggleFullScreen(nil) }
     }
 
+    var audio: AudioSystem? = nil
+
     func start() {
-        goTitle()
+        if let l = options.level { goLevel(l) } else { goTitle() }
     }
 
     func show(_ scene: GameScene) {
@@ -41,9 +46,32 @@ final class SceneRouter {
     /// Called every frame; handles --screenshot/--frames.
     func frameRendered() {
         framesRendered += 1
+        if !options.inputScript.isEmpty {
+            if scriptStart == 0 { scriptStart = CACurrentMediaTime() }
+            scriptTime = CACurrentMediaTime() - scriptStart
+            var acc = 0.0
+            input.forced = nil
+            for (inp, d) in options.inputScript { acc += d; if scriptTime < acc { input.forced = inp; break } }
+        }
         if let path = options.screenshot, framesRendered == options.frames {
             Screenshot.write(view: view, to: path)
             NSApp.terminate(nil)
         }
+    }
+}
+
+extension SceneRouter {
+    func goLevel(_ id: String) {
+        do {
+            let def = try LevelLoader.load(id: id, dir: resources)
+            show(LevelScene(router: self, id: id, def: def))
+        } catch {
+            NSLog("PomsJinglePeak: failed to load level \(id): \(error)")
+            goTitle()
+        }
+    }
+    func goResults(_ r: LevelResult) {
+        save.recordClear(level: r.levelId, ornaments: r.ornaments, peppermints: r.peppermints)
+        goTitle()
     }
 }

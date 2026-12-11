@@ -8,6 +8,8 @@ struct DebugOptions {
     var frames = 60
     var autoplay = false
     var scene: String?
+    var inputScript: [(InputState, Double)] = []
+    var startAt: [Double]?
 
     static func parse(_ args: [String]) -> DebugOptions {
         var o = DebugOptions()
@@ -21,11 +23,37 @@ struct DebugOptions {
             case "--frames": o.frames = Int(next ?? "") ?? 60; i += 1
             case "--scene": o.scene = next; i += 1
             case "--autoplay": o.autoplay = true
+            case "--at": o.startAt = (next ?? "").split(separator: ",").compactMap { Double($0) }; i += 1
+            case "--input": o.inputScript = DebugOptions.parseScript(next ?? ""); i += 1
             default: break
             }
             i += 1
         }
         return o
+    }
+}
+
+extension DebugOptions {
+    /// "right 1.5; right+jump 0.4; left+roll 0.2; none 1" → timed held-input steps.
+    static func parseScript(_ s: String) -> [(InputState, Double)] {
+        s.split(separator: ";").compactMap { part in
+            let bits = part.split(separator: " ").map(String.init)
+            guard bits.count == 2, let d = Double(bits[1]) else { return nil }
+            var i = InputState()
+            for k in bits[0].split(separator: "+") {
+                switch k {
+                case "right": i.moveX = 1
+                case "left": i.moveX = -1
+                case "up": i.moveY = 1
+                case "down": i.moveY = -1
+                case "jump": i.jumpHeld = true
+                case "roll": i.rollHeld = true
+                case "whip": i.whipHeld = true
+                default: break
+                }
+            }
+            return (i, d)
+        }
     }
 }
 
