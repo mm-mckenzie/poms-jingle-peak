@@ -31,6 +31,12 @@ final class SceneRouter {
     var lastLevelPlayed: String?
 
     func start() {
+        // Owned by the router, not a scene, so a restart can't clear it: pause whatever level is showing.
+        let pauseLevel: () -> Void = { [weak self] in
+            if let level = self?.view.scene as? LevelScene, level.completeTimer == nil, level.victoryT == nil { level.setPaused(true) }
+        }
+        input.onControllerDisconnected = pauseLevel
+        input.onFocusLost = pauseLevel
         if let l = options.level { goLevel(l) }
         else if options.scene == "map" { goMap() }
         else if options.scene == "intro" { show(IntroScene(router: self)) }

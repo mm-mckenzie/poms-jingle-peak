@@ -59,7 +59,6 @@ final class LevelScene: GameScene {
         effects.zPosition = 40; world.addChild(effects)
         pomNode.effectsLayer = effects; pomNode.zPosition = 30
         world.addChild(pomNode)
-        router.input.onControllerDisconnected = { [weak self] in self?.setPaused(true) }
         router.audio?.playMusic(session.def.data.music)
         if session.isBoss {
             let star = SKSpriteNode(texture: EnemyArt.treeStar(lit: false), size: CGSize(width: 140, height: 140))
@@ -94,7 +93,6 @@ final class LevelScene: GameScene {
         return inp
     }
 
-    override func willMove(from view: SKView) { router.input.onControllerDisconnected = nil }
 
     override func tick(input: InputState, dt: Double) {
         t += dt

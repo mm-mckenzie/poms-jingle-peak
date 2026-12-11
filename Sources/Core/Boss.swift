@@ -111,6 +111,7 @@ public final class OldDrift: Actor {
     override public func whipped(world: ActorWorld) {}
     override public func rolledInto(world: ActorWorld) {}
     override public func reset() {
+        if hits >= 3 { return }   // once beaten, stays beaten even if Pom dies during the celebration
         box = spawnBox; hits = 0; phase = .idle(1.5); nextAttackIsIcicles = true; age = 0; alive = true
     }
 }

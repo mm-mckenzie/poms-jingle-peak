@@ -47,8 +47,8 @@ extension DebugOptions {
                 switch k {
                 case "right": i.moveX = 1
                 case "left": i.moveX = -1
-                case "up": i.moveY = 1
-                case "down": i.moveY = -1
+                case "up": i.moveY = 1; i.altJumpHeld = true
+                case "down": i.moveY = -1; i.altRollHeld = true
                 case "jump": i.jumpHeld = true
                 case "roll": i.rollHeld = true
                 case "whip": i.whipHeld = true

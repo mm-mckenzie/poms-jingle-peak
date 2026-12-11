@@ -7,6 +7,7 @@ final class InputManager {
     private var previous = InputState()
     private var monitor: Any?
     var onControllerDisconnected: (() -> Void)?
+    var onFocusLost: (() -> Void)?
     var forced: InputState?   // debug autoplay
 
     // macOS virtual key codes
@@ -21,6 +22,8 @@ final class InputManager {
     init() {
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] e in
             guard let self else { return e }
+            // Always honour key releases (even with ⌘ held) so no key gets stuck "down".
+            if e.type == .keyUp { self.keys.remove(e.keyCode); return e.modifierFlags.contains(.command) ? e : nil }
             if e.modifierFlags.contains(.command) { return e }   // let menu shortcuts through
             switch e.type {
             case .keyDown: self.keys.insert(e.keyCode); return nil
@@ -35,6 +38,11 @@ final class InputManager {
         }
         NotificationCenter.default.addObserver(forName: .GCControllerDidDisconnect, object: nil, queue: .main) { [weak self] _ in
             self?.onControllerDisconnected?()
+        }
+        // Switching away (⌘-Tab, ⌘H, clicking another app): releases never arrive, so forget held keys.
+        NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.keys.removeAll()
+            self?.onFocusLost?()
         }
         GCController.startWirelessControllerDiscovery {}
     }

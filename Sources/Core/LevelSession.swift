@@ -68,17 +68,20 @@ public final class LevelSession: ActorWorld {
         pom.power = k
         if activeSection == nil, let i = sectionIndex(containing: pom.body.box.center.x) {
             activeSection = i
-            lastCheckpoint = LevelSession.tileToPx(def.data.sections[i].start)
+            setRespawn(LevelSession.tileToPx(def.data.sections[i].start))
         } else if switching {
             // Mid-section switch: respawn here with the new power rather than back at the section start.
-            lastCheckpoint = groundPoint(column: Int(pom.body.box.center.x / Tuning.tile), nearY: pom.body.box.minY)
+            setRespawn(groundPoint(column: Int(pom.body.box.center.x / Tuning.tile), nearY: pom.body.box.minY))
         }
         if activeSection != nil { sectionPower = k }
         emit(.powerGained(k))
     }
 
+    /// The respawn point only ever moves forward, so walking back for collectibles never loses progress.
+    func setRespawn(_ p: Vec2) { if p.x >= lastCheckpoint.x { lastCheckpoint = p } }
+
     public func reachCheckpoint(_ index: Int, at: Vec2) {
-        if activeSection == nil { lastCheckpoint = at }
+        if activeSection == nil { setRespawn(at) }
         emit(.checkpoint(index))
     }
 
@@ -135,7 +138,7 @@ public final class LevelSession: ActorWorld {
             pom.power = nil
             pom.gliding = false
             emit(.powerLost)
-            lastCheckpoint = groundPoint(column: Int(def.data.sections[s].endX), nearY: pom.body.box.minY)
+            setRespawn(groundPoint(column: Int(def.data.sections[s].endX), nearY: pom.body.box.minY))
         }
 
         // Falling out of the world.

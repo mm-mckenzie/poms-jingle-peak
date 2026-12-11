@@ -16,6 +16,8 @@ final class WindZone: Actor {
 final class Avalanche: Actor {
     override class var size: (w: Double, h: Double) { (64, 64) }
     var active = false
+    /// Set once Pom gets past endX: the chase is over for good, even after later respawns.
+    var escaped = false
     var front: Double = 0
     var startX: Double { (props["startX"] ?? 0) * Tuning.tile }
     var endX: Double { (props["endX"] ?? 0) * Tuning.tile }
@@ -24,12 +26,14 @@ final class Avalanche: Actor {
         reset()
     }
     override func reset() {
+        if escaped { active = false; alive = false; return }
         active = false; alive = true
         front = startX - 7 * Tuning.tile
         box = AABB(x: front - 4000, y: -1000, w: 4000, h: 100_000)
     }
     override func update(dt: Double, world: ActorWorld) {
         super.update(dt: dt, world: world)
+        if world.pom.isAlive && world.pom.body.box.center.x >= endX { escaped = true; active = false; alive = false; return }
         if !active && world.pom.body.box.center.x > startX { active = true }
         guard active else { return }
         front += (props["speed"] ?? Tuning.avalancheSpeed) * dt
