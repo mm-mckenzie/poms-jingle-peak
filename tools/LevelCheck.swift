@@ -23,7 +23,7 @@ enum LevelCheck {
                     if !r.unreachableOrnaments.isEmpty { failed = true }
                     continue
                 }
-                let r = Reachability.check(def, checkpointsReachable: true), p = Pathfinder.check(def, mints: r.doubtful)
+                let r = Reachability.check(def, checkpointsReachable: true), p = Pathfinder.check(def, maxNodes: ProcessInfo.processInfo.environment["NODES"].flatMap { Int($0) } ?? 1_500_000, mints: r.doubtful)
                 print("\(id) \(p.complete ? "OK" : "FAILED"): \(def.map.width) columns, quickest route \(Int(p.seconds))s over \(p.legs.count) legs, ornaments \(orn - p.missedOrnaments.count)/\(orn), peppermints \(r.totalPeppermints - p.missedMints.count)/\(r.totalPeppermints)")
                 for l in p.legs where l.seconds == nil { print("    BLOCKED between column \(Int(l.from)) and \(Int(l.to)): got as far as \(Int(l.furthest))") }
                 if !p.missedOrnaments.isEmpty { print("    ornaments out of reach: \(p.missedOrnaments)") }

@@ -39,9 +39,9 @@ public final class Gondola: Platform {
     }
 }
 
-/// Music-box block: lit for a little over half of each period. Group 1 lights up while group 0 is dark.
+/// Music-box block: lit for almost two thirds of each period. Group 1 lights up while group 0 is dark.
 public final class Twinkle: Platform {
-    static let litShare = 0.56
+    static let litShare = 0.64
     func share(_ clock: Double) -> Double {
         let v = clock / (props["period"] ?? 4) + (props["group"] ?? 0) / 2 + (props["phase"] ?? 0)
         return v - floor(v)

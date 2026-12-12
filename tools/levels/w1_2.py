@@ -264,9 +264,9 @@ def flood(top, speed, x0, w):
 c = Course(L, W, 13)
 c.play([
     R(LANTERN_DROP, 13, 1, dark=True), R(PENGUIN_RINK, 1, 1), R(TWO_ROADS, 1, 1, dark=True, orn=1),
-    R(FLOOD_ONE, 1, 21, extra=flood(21, 2.1, 11, 8)), R(GLASS_STAIRS, 10, 3), slide(4, foes="-h-h", land=6),
+    R(FLOOD_ONE, 1, 21, extra=flood(21, 1.7, 11, 8)), R(GLASS_STAIRS, 10, 3), slide(4, foes="-h-h", land=6),
     R(DRIP_HALL, 3, 2), R(BURROWS, 1, 1, dark=True, orn=2),
-    R(FLOOD_TWO, 1, 22, extra=flood(22, 2.1, 15, 10)), R(CRYSTAL_FALL, 14, 1), icicles(18, "h"),
+    R(FLOOD_TWO, 1, 22, extra=flood(22, 1.6, 15, 10)), R(CRYSTAL_FALL, 14, 1), icicles(18, "h"),
     sled("pwpwPwps", snow=1.2),
 ])
 c.finish(20)

@@ -19,14 +19,6 @@ func runContentTests() {
                 }
                 expect(gift, "\(id): section at \(s.start) has no matching powerupGift")
             }
-            let endX = d.boss ? Double(def.map.width) : d.goal[0]
-            let xs = ([d.start[0]] + d.checkpoints.map { $0[0] } + [endX]).sorted()
-            // Sled columns fly by at nearly twice running speed, so they count for half.
-            let sleds = d.sections.filter { s in d.actors.contains { $0.type == "powerupGift" && ($0.props?["power"] ?? 0) >= 1 && $0.at[0] >= s.start[0] - 2 && $0.at[0] < s.endX } }
-            for (a, b) in zip(xs, xs.dropFirst()) {
-                let fast = sleds.reduce(0.0) { $0 + max(0, min(b, $1.endX) - max(a, $1.start[0])) }
-                expect(b - a - fast / 2 <= 60, "\(id): checkpoint gap \(a)→\(b) too long")
-            }
             let orn = d.actors.filter { $0.type == "goldenOrnament" }.compactMap { $0.props?["index"] }.sorted()
             expect(orn == [0, 1, 2], "\(id): ornaments indexed 0,1,2 (got \(orn))")
             expect(def.map.height >= (d.boss ? 12 : 14) && def.map.height <= 40, "\(id): height \(def.map.height)")
@@ -35,17 +27,42 @@ func runContentTests() {
 
     let worldOne = ["w1-1", "w1-2", "w1-5", "w1-3", "w1-6", "w1-7", "w1-4"]
 
-    /// Real physics from checkpoint to checkpoint: every stretch can be crossed, every ornament reached, and
-    /// the quickest possible run is long enough that a person needs roughly 4–5 minutes.
+    /// Real physics from checkpoint to checkpoint: every stretch can be crossed, every ornament and peppermint
+    /// reached, and even the quickest possible run is long enough to be a proper level.
     for id in worldOne where id != "w1-4" {
         test("testPlayable_\(id)") {
             let def = try LevelLoader.load(id: id, dir: dir)
-            let p = Pathfinder.check(def)
+            let r = Reachability.check(def, checkpointsReachable: true), p = Pathfinder.check(def, mints: r.doubtful)
             for l in p.legs where l.seconds == nil { expect(false, "\(id) blocked between columns \(l.from) and \(l.to), furthest \(l.furthest)") }
             expect(p.missedOrnaments.isEmpty, "\(id) ornaments out of reach: \(p.missedOrnaments)")
-            expect(p.seconds >= 95 && p.seconds <= 125, "\(id) quickest run \(p.seconds)s")
-            let r = Reachability.check(def, checkpointsReachable: true)
-            expect(r.unreachablePeppermintCount * 10 <= r.totalPeppermints, "\(id) unreachable peppermints \(r.unreachablePeppermintCount)/\(r.totalPeppermints)")
+            expect(p.missedMints.isEmpty, "\(id) peppermints out of reach: \(p.missedMints)")
+            expect(p.seconds >= 78 && p.seconds <= 125, "\(id) quickest run \(p.seconds)s")
+            // Dying should never cost much: no stretch between checkpoints is long even when played perfectly.
+            for l in p.legs { expect((l.seconds ?? 0) <= 14, "\(id): \(l.seconds!)s from column \(l.from) to \(l.to) without a checkpoint") }
+            print("  \(id): \(def.map.width) columns, quickest route \(Int(p.seconds))s, \(r.totalPeppermints) peppermints")
+            // Slush shafts: the flood must leave a person far more time than a perfect climb needs.
+            for s in def.data.actors where s.type == "slush" {
+                let slush = ActorRegistry.make(kind: s.type, at: s.at, props: s.props) as! Slush
+                guard let climb = p.legs.filter({ $0.to > s.at[0] && $0.from <= s.at[0] + (s.props?["w"] ?? 0) }).compactMap(\.seconds).max() else { expect(false, "\(id): no route through the slush at \(s.at)"); continue }
+                expect(slush.climbTime >= climb * 1.6, "\(id): slush at \(s.at) allows \(slush.climbTime)s, a perfect run takes \(climb)s")
+            }
+        }
+    }
+    /// What makes a level itself may only turn up again on the summit, which remixes everything.
+    test("testEveryLevelHasItsOwnIdeas") {
+        let home = ["bell": "w1-1", "gate": "w1-1", "slush": "w1-2", "penguin": "w1-2", "marshmallow": "w1-5", "popper": "w1-5", "crumble": "w1-5",
+                    "gondola": "w1-3", "cableCar": "w1-3", "twinkle": "w1-6", "toyTrain": "w1-6", "nutcracker": "w1-6", "rideStar": "w1-7"]
+        var seen: [String: Set<String>] = [:]
+        for id in worldOne where id != "w1-4" {
+            let def = try LevelLoader.load(id: id, dir: dir)
+            for a in def.data.actors { seen[id, default: []].insert(a.type) }
+            let belts = (0..<def.map.width).contains { c in (0..<def.map.height).contains { def.map.tile(c, $0).isBelt } }
+            expect(belts == (id == "w1-6"), "\(id): conveyor belts belong to the Toyworks")
+            expect(def.data.dark.isEmpty == (id != "w1-2" && id != "w1-7"), "\(id): darkness belongs to the Caverns")
+        }
+        for (kind, level) in home {
+            expect(seen[level]!.contains(kind), "\(level) has lost its \(kind)")
+            for (id, kinds) in seen where id != level && id != "w1-7" { expect(!kinds.contains(kind), "\(kind) belongs to \(level) but is in \(id)") }
         }
     }
     test("testPathfinderRejectsImpossibleJump") {

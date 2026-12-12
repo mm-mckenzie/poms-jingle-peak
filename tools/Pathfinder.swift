@@ -106,7 +106,9 @@ enum Pathfinder {
             let sw = n.pend.map { Int32(($0.angle * 8).rounded()) * 64 + Int32(($0.angVel * 3).rounded()) } ?? 0
             // Platforms run on the clock, so near them it matters when he is somewhere, not just where.
             var when: Int32 = 0
-            if plats.contains(where: { $0.timed && close($0, b.box.x) }) { when = 1 + Int32(n.t.truncatingRemainder(dividingBy: Platform.cycle) * 4) }
+            var loop = 0.0                             // how long until everything nearby is back where it was
+            for p in plats where p.timed && close(p, b.box.x) { let q = p.props["period"] ?? (p is Twinkle ? 4 : 6); loop = loop == 0 || loop == q ? q : Platform.cycle }
+            if loop > 0 { when = 1 + Int32(n.t.truncatingRemainder(dividingBy: loop) * 4) }
             if let r = n.ride { when += Int32(100 + r.index * 200) + Int32(r.t * 4) }
             return Key(a: Int32(b.box.x / 22), b: Int32((b.box.y + 1000) / 22), c: Int32(b.vel.x / 170) * 100 + Int32(b.vel.y / 220) + sw * 10_000, d: (st * 16 + flags) &+ when &* 20_000)
         }
@@ -176,7 +178,7 @@ enum Pathfinder {
             }
             if nodes.count > maxNodes { break }
         }
-        if maxNodes > 1_000_000, ProcessInfo.processInfo.environment["ROOMS"] != nil { print("    stuck: nearest footing column \(Int(closest.0.x)) row \(Int(closest.0.y)), target column \(Int(target.center.x / Tuning.tile)) row \(Int(target.minY / Tuning.tile)), \(nodes.count) states") }
+        if maxNodes != 250_000, ProcessInfo.processInfo.environment["ROOMS"] != nil { print("    stuck: nearest footing column \(Int(closest.0.x)) row \(Int(closest.0.y)), target column \(Int(target.center.x / Tuning.tile)) row \(Int(target.minY / Tuning.tile)), \(nodes.count) states") }
         return (nil, far)
     }
 

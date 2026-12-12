@@ -40,7 +40,7 @@ func runPatch2Tests() {
         let s = level(#"{"type":"twinkle","at":[12,3],"props":{"w":3,"period":4}}"#); var p = InputState()
         s.pom = Pom(at: Vec2(x: 13.5 * T, y: 3 * T + 4)); sessRun(s, 60, held(), prev: &p)
         expect(s.pom.body.box.minY > 2.9 * T, "solid while lit")
-        sessRun(s, sec(2.4), held(), prev: &p)
+        sessRun(s, sec(2.8), held(), prev: &p)
         expectClose(s.pom.body.box.minY, T, tol: 0.01, "falls when it goes dark")
     }
     test("testTwinkleGroupsTakeTurns") {
