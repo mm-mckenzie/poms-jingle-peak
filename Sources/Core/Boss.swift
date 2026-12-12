@@ -46,29 +46,34 @@ public final class GiantSnowball: Actor {
     override public func reset() { alive = false }
 }
 
-/// Old Drift, the sulky storm-cloud spirit. Five quick phases, one hit each, and every attack leaves
-/// an opening: bounce his snowballs back, or bonk him while he's dizzy from a belly-flop.
+/// Old Drift, the sulky storm-cloud spirit. Five quick phases, one hit each, built from two lessons:
+/// bounce his snowball back, and bonk him while he's dizzy from a belly-flop.
 public final class OldDrift: Actor {
     override public class var size: (w: Double, h: Double) { (192, 144) }
     public static let maxHits = 5
-    public enum Attack: Equatable { case icicles, icicleSweep, snowball, snowballPair, swoop }
+    public enum Attack: Equatable { case icicles, snowball, swoop }
+    /// What the player should do right now (shown on screen).
+    public enum Hint: Equatable { case returnSnowball, dodgeFlop, bonk, dodgeIcicles }
     public enum Phase: Equatable {
         case idle(Double), tell(Attack, Double), swooping, dizzy(Double), rising, flinch(Double), defeated(Double), done
     }
     /// What he does in each phase, looped until he's hit.
     static let scripts: [[Attack]] = [
-        [.snowball],                      // 1: learn to send the snowball back
-        [.swoop, .icicles],               // 2: belly-flop, then bonk him while he's dizzy
-        [.snowballPair, .icicles],        // 3: snowballs from both sides
-        [.swoop, .icicleSweep],           // 4: a faster belly-flop, then a wave of icicles
-        [.snowballPair, .swoop, .icicleSweep],   // 5: the big finish, everything at once
+        [.snowball],                      // 1: send the snowball back
+        [.swoop],                         // 2: dodge the belly-flop, then bonk him while he's dizzy
+        [.icicles, .snowball],            // 3: the same two again, with icicles first
+        [.icicles, .swoop],               // 4
+        [.swoop, .icicles, .snowball],    // 5: the big finish
     ]
-    static let tellTime = 0.55, dizzyTime = 2.4, swoopSpeed = 1250.0
+    static let tellTime = 0.9, lockTime = 0.4, dizzyTime = 3.2, swoopSpeed = 1250.0
 
     public var hits = 0
     public var phase: Phase = .idle(1.0)
     var step = 0
-    var target = Vec2.zero
+    public private(set) var target = Vec2.zero
+    /// The wall his next snowball rolls in from: always the one further from Pom, so there's time to see it coming.
+    public private(set) var ballFromLeft = false
+    public private(set) var hint: Hint?
     override public var isEnemy: Bool { true }
     override public var stompable: Bool { false }
     public var isDizzy: Bool { if case .dizzy = phase { return true }; return false }
@@ -79,13 +84,21 @@ public final class OldDrift: Actor {
         default: return !isBeaten
         }
     }
-    public var speedMul: Double { 1 + 0.12 * Double(min(hits, 4)) }
+    public var speedMul: Double { 1 + 0.07 * Double(min(hits, 4)) }
     var floorY: Double { (props["floorY"] ?? 1) * Tuning.tile }
 
     override public func update(dt: Double, world: ActorWorld) {
         super.update(dt: dt, world: world)
         let m = speedMul
-        let pomX = world.pom.body.box.center.x
+        let pomX = world.pom.body.box.center.x, width = world.map.pixelWidth
+        if case .tell(let a, let t) = phase {
+            if a == .snowball { ballFromLeft = pomX > width / 2 }
+            if a == .swoop && t > OldDrift.lockTime { target = Vec2(x: min(max(pomX, box.w / 2), width - box.w / 2), y: floorY) }   // then it's locked: move!
+        }
+        if isDizzy { hint = .bonk }
+        else if isBeaten { hint = nil }
+        else if case .tell(let a, _) = phase { hint = a == .snowball ? .returnSnowball : (a == .swoop ? .dodgeFlop : .dodgeIcicles) }
+        else if case .flinch = phase { hint = nil }
         switch phase {
         case .idle(let t):
             hover(dt)
@@ -134,21 +147,12 @@ public final class OldDrift: Actor {
         }
         switch a {
         case .icicles:
-            for dx in [-110.0, 0, 110] { icicle(pomX + dx, 0.6) }
-            phase = .idle(0.7)
-        case .icicleSweep:
-            // A wave that chases across the whole branch from the far side toward Pom.
-            let fromLeft = pomX > width / 2
-            for i in 0..<7 { let f = (Double(i) + 0.5) / 7; icicle(width * (fromLeft ? f : 1 - f), 0.5 + 0.13 * Double(i)) }
-            phase = .idle(1.1)
+            for dx in [-110.0, 0, 110] { icicle(pomX + dx, 0.8) }
+            phase = .idle(1.0)
         case .snowball:
-            ball(fromX: box.center.x, dir: pomX >= box.center.x ? 1 : -1)
-            phase = .idle(1.1)
-        case .snowballPair:
-            ball(fromX: 110, dir: 1); ball(fromX: width - 110, dir: -1)
-            phase = .idle(1.6)
+            ball(fromX: ballFromLeft ? 60 : width - 60, dir: ballFromLeft ? 1 : -1)
+            phase = .idle(2.4)
         case .swoop:
-            target = Vec2(x: min(max(pomX, box.w / 2), width - box.w / 2), y: floorY)
             phase = .swooping
         }
     }

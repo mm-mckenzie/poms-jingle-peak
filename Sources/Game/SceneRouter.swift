@@ -52,6 +52,7 @@ final class SceneRouter {
     }
 
     func show(_ scene: GameScene) {
+        if options.offscreen { view.presentScene(scene); return }
         view.presentScene(scene, transition: .fade(with: NSColor(red: 0.1, green: 0.16, blue: 0.36, alpha: 1), duration: 0.35))
     }
 
@@ -74,8 +75,9 @@ final class SceneRouter {
             }
         }
         if !options.inputScript.isEmpty {
-            if scriptStart == 0 { scriptStart = CACurrentMediaTime() }
-            scriptTime = CACurrentMediaTime() - scriptStart
+            let now = OffscreenLoop.current?.time ?? CACurrentMediaTime()
+            if scriptStart == 0 { scriptStart = now }
+            scriptTime = now - scriptStart
             var acc = 0.0
             input.forced = nil
             for (inp, d) in options.inputScript { acc += d; if scriptTime < acc { input.forced = inp; break } }

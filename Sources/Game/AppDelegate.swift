@@ -19,10 +19,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let view = GameView(frame: NSRect(origin: .zero, size: size))
         window.contentView = view
         window.center()
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        let options = DebugOptions.parse(CommandLine.arguments)
+        if options.offscreen { OffscreenLoop.current = OffscreenLoop(view: view); NSApp.setActivationPolicy(.prohibited) }
+        else { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
 
-        router = SceneRouter(view: view, window: window, options: DebugOptions.parse(CommandLine.arguments))
+        router = SceneRouter(view: view, window: window, options: options)
         router.start()
     }
 

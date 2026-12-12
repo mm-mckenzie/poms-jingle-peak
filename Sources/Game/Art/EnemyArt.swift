@@ -158,21 +158,27 @@ enum EnemyArt {
             c.poly([CGPoint(x: 46, y: 58), CGPoint(x: 49, y: 52), CGPoint(x: 55, y: 50), CGPoint(x: 49, y: 48), CGPoint(x: 46, y: 42), CGPoint(x: 43, y: 48), CGPoint(x: 37, y: 50), CGPoint(x: 43, y: 52)], fill: .white, width: 0)
         }
     }
+    /// Power-ups float in a glowing bubble showing the thing itself (wrapped boxes are enemies or scenery).
     static func powerGift(_ power: PowerKind) -> SKTexture {
-        tc.texture("pk.gift.\(power.rawValue)", size: CGSize(width: 96, height: 96)) { c in
-            let col = power == .gustScarf ? Palette.ice : Palette.gold
-            c.glow(CGPoint(x: 48, y: 44), 48, color: col, alpha: 0.75)
-            c.roundRect(CGRect(x: 20, y: 14, width: 56, height: 46), 6, fill: power == .gustScarf ? SKColor(hex: 0x5B7BE0) : Palette.candyRed)
-            c.setFillColor(Palette.scarfWhite.cgColor); c.fill(CGRect(x: 44, y: 16, width: 8, height: 42))
-            c.roundRect(CGRect(x: 16, y: 52, width: 64, height: 14), 4, fill: power == .gustScarf ? SKColor(hex: 0x5B7BE0) : Palette.candyRed)
-            c.ellipse(CGRect(x: 28, y: 64, width: 20, height: 14), fill: Palette.scarfWhite, width: 3)
-            c.ellipse(CGRect(x: 48, y: 64, width: 20, height: 14), fill: Palette.scarfWhite, width: 3)
-            // icon: swirl for scarf, flame for sled
-            if power == .gustScarf {
-                c.setStrokeColor(SKColor.white.cgColor); c.setLineWidth(4)
-                c.addArc(center: CGPoint(x: 48, y: 34), radius: 10, startAngle: 0, endAngle: 4.5, clockwise: false); c.strokePath()
+        tc.texture("pk.power.\(power.rawValue)", size: CGSize(width: 130, height: 130)) { c in
+            let scarf = power == .gustScarf, col = scarf ? Palette.ice : Palette.gold
+            c.glow(CGPoint(x: 65, y: 65), 65, color: col, alpha: 0.8)
+            c.circle(CGPoint(x: 65, y: 65), 50, fill: Palette.navy.withAlphaComponent(0.75), width: 5)
+            c.setStrokeColor(col.cgColor); c.setLineWidth(5); c.strokeEllipse(in: CGRect(x: 18, y: 18, width: 94, height: 94))
+            if scarf {
+                let p = CGMutablePath()               // a striped scarf blowing in the wind
+                p.move(to: CGPoint(x: 28, y: 66)); p.addCurve(to: CGPoint(x: 102, y: 76), control1: CGPoint(x: 50, y: 98), control2: CGPoint(x: 78, y: 52))
+                p.addLine(to: CGPoint(x: 100, y: 54)); p.addCurve(to: CGPoint(x: 30, y: 46), control1: CGPoint(x: 78, y: 32), control2: CGPoint(x: 52, y: 76)); p.closeSubpath()
+                c.fillStroke(p, fill: Palette.pomRed, width: 4)
+                for (x, y) in [(40.0, 60.0), (56, 64), (72, 54), (88, 50)] { c.roundRect(CGRect(x: x, y: y, width: 6, height: 14), 2, fill: Palette.scarfWhite, width: 0) }
+                c.setStrokeColor(SKColor.white.cgColor); c.setLineWidth(4); c.setLineCap(.round)
+                for (x, y, w) in [(36.0, 92.0, 34.0), (50, 30, 34)] { c.move(to: CGPoint(x: x, y: y)); c.addLine(to: CGPoint(x: x + w, y: y)); c.strokePath() }
             } else {
-                c.poly([CGPoint(x: 40, y: 22), CGPoint(x: 56, y: 22), CGPoint(x: 48, y: 44)], fill: Palette.gold, width: 2.5)
+                c.poly([CGPoint(x: 34, y: 62), CGPoint(x: 34, y: 78), CGPoint(x: 14, y: 70)], fill: Palette.gold, width: 3)      // flame
+                c.roundRect(CGRect(x: 32, y: 60, width: 22, height: 20), 6, fill: Palette.dusk, width: 4)
+                c.roundRect(CGRect(x: 36, y: 50, width: 60, height: 13), 6, fill: Palette.candyRed, width: 4)
+                let r = CGMutablePath(); r.move(to: CGPoint(x: 34, y: 40)); r.addLine(to: CGPoint(x: 88, y: 40)); r.addQuadCurve(to: CGPoint(x: 102, y: 56), control: CGPoint(x: 104, y: 40))
+                c.addPath(r); c.setStrokeColor(Palette.gold.cgColor); c.setLineWidth(6); c.setLineCap(.round); c.strokePath()
             }
         }
     }

@@ -20,7 +20,8 @@ final class GoldenOrnament: Actor {
 
 /// Glowing wrapped gift that grants a sectional power. Stays in place; touching again is harmless.
 final class PowerupGift: Actor {
-    override class var size: (w: Double, h: Double) { (56, 56) }
+    /// Tall, so nobody can jump over it and miss the power the next stretch needs.
+    override class var size: (w: Double, h: Double) { (64, 448) }
     var power: PowerKind { (props["power"] ?? 0) >= 1 ? .rocketSled : .gustScarf }
     override func pomTouched(world: ActorWorld, stomp: Bool) {
         if world.pom.power != power { world.grantPower(power) }
@@ -29,7 +30,8 @@ final class PowerupGift: Actor {
 }
 
 final class Checkpoint: Actor {
-    override class var size: (w: Double, h: Double) { (40, 128) }
+    /// Wider than it looks, so climbing past on a rope beside it counts too.
+    override class var size: (w: Double, h: Double) { (100, 128) }
     var reached = false
     override func pomTouched(world: ActorWorld, stomp: Bool) {
         guard !reached else { return }

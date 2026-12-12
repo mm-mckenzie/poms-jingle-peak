@@ -1,4 +1,5 @@
 import AppKit
+import Metal
 import SpriteKit
 
 /// Launch flags for development and automated verification.
@@ -15,6 +16,7 @@ struct DebugOptions {
     var bossHits: Int?
     var clicks: [(at: CGPoint, frame: Int)] = []
     var allowUpdates = false
+    var offscreen = false  // draw without a window (works while the screen is locked)
     var tour: String?      // folder for a picture of the level at every checkpoint
     var tourShift = 0.0    // …taken this many tiles further on
     /// Scripted runs never look for updates (unless --allow-updates says so).
@@ -31,6 +33,7 @@ struct DebugOptions {
             case "--screenshot": o.screenshot = next; i += 1
             case "--frames": o.frames = Int(next ?? "") ?? 60; i += 1
             case "--scene": o.scene = next; i += 1
+            case "--offscreen": o.offscreen = true
             case "--tour": o.tour = next; i += 1
             case "--tour-shift": o.tourShift = Double(next ?? "") ?? 0; i += 1
             case "--allow-updates": o.allowUpdates = true
@@ -85,11 +88,43 @@ extension DebugOptions {
     }
 }
 
+/// Runs the game at a steady 60 frames a second into a texture instead of a window.
+final class OffscreenLoop {
+    static var current: OffscreenLoop?
+    private let device = MTLCreateSystemDefaultDevice()!
+    private lazy var renderer = SKRenderer(device: device)
+    private lazy var queue = device.makeCommandQueue()!
+    private var timer: Timer?
+    private(set) var time = 0.0
+
+    init(view: SKView) {
+        timer = Timer.scheduledTimer(withTimeInterval: 0.002, repeats: true) { [unowned self, weak view] _ in
+            guard let s = view?.scene else { return }
+            if renderer.scene !== s { renderer.scene = s }
+            time += 1.0 / 60
+            renderer.update(atTime: time)
+        }
+    }
+    func picture() -> CGImage? {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 1280, height: 720, mipmapped: false)
+        d.usage = [.renderTarget, .shaderRead]
+        guard let tex = device.makeTexture(descriptor: d), let buf = queue.makeCommandBuffer() else { return nil }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = tex; pass.colorAttachments[0].loadAction = .clear; pass.colorAttachments[0].storeAction = .store
+        renderer.render(withViewport: CGRect(x: 0, y: 0, width: 1280, height: 720), commandBuffer: buf, renderPassDescriptor: pass)
+        if tex.storageMode == .managed, let b = buf.makeBlitCommandEncoder() { b.synchronize(resource: tex); b.endEncoding() }
+        buf.commit(); buf.waitUntilCompleted()
+        var px = [UInt8](repeating: 0, count: 1280 * 720 * 4)
+        tex.getBytes(&px, bytesPerRow: 5120, from: MTLRegionMake2D(0, 0, 1280, 720), mipmapLevel: 0)
+        let info = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue
+        return px.withUnsafeMutableBytes { CGContext(data: $0.baseAddress, width: 1280, height: 720, bitsPerComponent: 8, bytesPerRow: 5120, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info)?.makeImage() }
+    }
+}
+
 enum Screenshot {
     /// Renders the current scene into a PNG at the scene's logical size.
     static func write(view: SKView, to path: String) {
-        guard let scene = view.scene, let tex = view.texture(from: scene) else { return }
-        let cg = tex.cgImage()
+        guard let scene = view.scene, let cg = OffscreenLoop.current.map({ $0.picture() }) ?? view.texture(from: scene)?.cgImage() else { return }
         let rep = NSBitmapImageRep(cgImage: cg)
         rep.size = NSSize(width: scene.size.width, height: scene.size.height)
         if let png = rep.representation(using: .png, properties: [:]) {

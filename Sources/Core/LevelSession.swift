@@ -67,6 +67,16 @@ public final class LevelSession: ActorWorld {
         events.removeAll()
     }
 
+    /// "Back to Checkpoint" in the pause menu: a way out of anywhere.
+    public func giveUp() { if !completed { pom.kill(fell: true) } }
+    public func sectionEnd(_ i: Int) -> Vec2 { groundPoint(column: Int(def.data.sections[i].endX), nearY: def.data.sections[i].start[1] * Tuning.tile + 3 * Tuning.tile) }
+    /// How much of the power-up stretch is behind him (0…1), while he holds the power.
+    public var powerProgress: Double? {
+        guard let i = activeSection, pom.power != nil else { return nil }
+        let s = def.data.sections[i], a = s.start[0] * Tuning.tile, b = s.endX * Tuning.tile
+        return min(1, max(0, (pom.body.box.center.x - a) / (b - a)))
+    }
+
     // MARK: ActorWorld
 
     public func emit(_ e: SessionEvent) {

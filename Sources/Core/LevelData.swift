@@ -72,7 +72,9 @@ public struct WorldManifest: Codable {
 public struct LevelDefinition {
     public let data: LevelData
     public var map: TileMap
-    public init(data: LevelData, map: TileMap) { self.data = data; self.map = map }
+    /// Signposts along a proven route: [column, row, eighths of a turn from pointing right].
+    public var arrows: [[Double]]
+    public init(data: LevelData, map: TileMap, arrows: [[Double]] = []) { self.data = data; self.map = map; self.arrows = arrows }
 }
 
 public enum LevelLoader {
@@ -80,7 +82,8 @@ public enum LevelLoader {
         let levels = dir.appendingPathComponent("levels")
         let ascii = try String(contentsOf: levels.appendingPathComponent("\(id).txt"), encoding: .utf8)
         let json = try Data(contentsOf: levels.appendingPathComponent("\(id).json"))
-        return LevelDefinition(data: try JSONDecoder().decode(LevelData.self, from: json), map: try TileMap(ascii: ascii))
+        let arrows = (try? Data(contentsOf: levels.appendingPathComponent("\(id).arrows.json"))).flatMap { try? JSONDecoder().decode([[Double]].self, from: $0) } ?? []
+        return LevelDefinition(data: try JSONDecoder().decode(LevelData.self, from: json), map: try TileMap(ascii: ascii), arrows: arrows.filter { $0.count == 3 })
     }
 
     public static func manifest(dir: URL) throws -> WorldManifest {

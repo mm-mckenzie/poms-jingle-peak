@@ -17,7 +17,8 @@ enum ActorViews {
         case "goldenOrnament": n.addChild(sprite(EnemyArt.ornament(), CGSize(width: 56, height: 64), anchorY: 0.5))
         case "powerupGift":
             let p: PowerKind = (a.props["power"] ?? 0) >= 1 ? .rocketSled : .gustScarf
-            n.addChild(sprite(EnemyArt.powerGift(p), CGSize(width: 96, height: 96), anchorY: 0.1))
+            n.addChild(sprite(EnemyArt.powerGift(p), CGSize(width: 130, height: 130), anchorY: 0))
+            let l = UIArt.label(Prompt.name(p), size: 26, color: Prompt.color(p)); l.position.y = 152; n.addChild(l)
         case "checkpoint": n.addChild(sprite(EnemyArt.checkpoint(lit: false), CGSize(width: 64, height: 140)))
         case "goal": n.addChild(sprite(EnemyArt.goal(), CGSize(width: 140, height: 200)))
         case "sign": n.addChild(sprite(EnemyArt.sign(), CGSize(width: 64, height: 110)))
@@ -99,7 +100,7 @@ enum ActorViews {
             n.position = CGPoint(x: b.center.x, y: b.center.y)
             s.zRotation -= CGFloat(a.vel.x / 52 / 60)
         case "powerupGift":
-            n.position = CGPoint(x: b.center.x, y: b.minY + sin(t * 2.5) * 5)
+            n.position = CGPoint(x: b.center.x, y: b.minY + 8 + sin(t * 2.5) * 7)
         case "checkpoint":
             n.position = CGPoint(x: b.center.x, y: b.minY)
             if (a as! Checkpoint).reached && s.userData?["lit"] == nil {
@@ -116,7 +117,7 @@ enum ActorViews {
             if case .defeated = d.phase { mood = 3 }; if case .done = d.phase { mood = 3 }
             if s.userData?["mood"] as? Int != mood { s.texture = EnemyArt.oldDrift(mood: mood); s.userData = ["mood": mood] }
             switch d.phase {
-            case .tell(.snowball, let r), .tell(.snowballPair, let r): let k = 1 + 0.2 * (1 - r / OldDrift.tellTime); s.setScale(CGFloat(k)); s.colorBlendFactor = 0   // inhale
+            case .tell(.snowball, let r): let k = 1 + 0.2 * (1 - r / OldDrift.tellTime); s.setScale(CGFloat(k)); s.colorBlendFactor = 0   // inhale
             case .tell(.swoop, let r): s.setScale(1); s.colorBlendFactor = 0.45; s.color = Palette.candyRed; s.zRotation = CGFloat(sin(t * 45) * 0.06); n.position.y += 40 * CGFloat(1 - r / OldDrift.tellTime)
             case .swooping: s.setScale(1); s.xScale = 0.9; s.yScale = 1.15; s.colorBlendFactor = 0.3; s.color = Palette.candyRed; s.zRotation = 0
             case .dizzy: s.xScale = 1.12; s.yScale = 0.82; s.colorBlendFactor = 0; s.zRotation = CGFloat(sin(t * 6) * 0.07)

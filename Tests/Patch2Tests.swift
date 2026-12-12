@@ -206,4 +206,14 @@ func runPatch2Tests() {
         expect(!UpdateFeed.installsOnQuit(autoUpdate: false, ready: true), "switched off after the download")
         expect(!UpdateFeed.installsOnQuit(autoUpdate: true, ready: false))
     }
+    test("testGiveUpReturnsToTheCheckpointEvenWhenInvincible") {
+        let s = level("", extra: #","checkpoints":[[8,1]]"#); var p = InputState()
+        s.begin(atCheckpoint: 0); s.invincible = true; s.pom.body.box.x += 900
+        s.giveUp(); sessRun(s, sec(1.2), held(), prev: &p)
+        expect(s.pom.isAlive); expectClose(s.pom.body.box.center.x, 8.5 * T, tol: 1)
+    }
+    test("testPowerUpsCannotBeJumpedOver") {
+        let g = ActorRegistry.make(kind: "powerupGift", at: [10, 1], props: nil)!
+        expect(g.box.h > 6 * T, "taller than any jump"); expectClose(g.box.minY, T, tol: 0.01)
+    }
 }

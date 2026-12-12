@@ -5,7 +5,7 @@ final class HUD: SKNode {
     var hearts: [SKSpriteNode] = []
     var slots: [SKSpriteNode] = []
     let mintLabel = SKLabelNode(fontNamed: "Avenir-Black")
-    let powerBadge = SKSpriteNode()
+    let prompt = Prompt()
     var bossPips: [SKSpriteNode] = []
     /// Pause button position, in HUD (camera) coordinates.
     static let pauseButton = CGPoint(x: 0, y: 320)
@@ -43,9 +43,7 @@ final class HUD: SKNode {
             s.position = CGPoint(x: right - CGFloat(2 - i) * 50, y: top); s.alpha = 0.25
             addChild(s); slots.append(s)
         }
-        powerBadge.size = CGSize(width: 72, height: 72)
-        powerBadge.position = CGPoint(x: right - 190, y: top - 4)
-        addChild(powerBadge)
+        addChild(prompt)
         let pause = TextureCache.shared.sprite("hud.pause", size: CGSize(width: 48, height: 48)) { c in
             c.circle(CGPoint(x: 24, y: 24), 20, fill: Palette.navy.withAlphaComponent(0.7), width: 3)
             for x in [16.0, 27] { c.roundRect(CGRect(x: x, y: 15, width: 6, height: 18), 2, fill: .white, width: 0) }
@@ -70,6 +68,5 @@ final class HUD: SKNode {
         for (i, h) in hearts.enumerated() { h.texture = HUD.heartTex(full: i < s.pom.hearts) }
         mintLabel.text = "\(s.peppermints)"
         for (i, sl) in slots.enumerated() { sl.alpha = s.ornaments.contains(i) ? 1 : 0.25 }
-        if let p = s.pom.power { powerBadge.texture = EnemyArt.powerGift(p); powerBadge.isHidden = false } else { powerBadge.isHidden = true }
     }
 }

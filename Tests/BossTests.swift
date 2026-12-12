@@ -4,8 +4,8 @@ func runBossTests() {
     test("testBossCycleSpawnsIcicles") {
         let w = StubWorld(bossArena, pomAt: Vec2(x: 640, y: 64))
         let d = ActorRegistry.make(kind: "oldDrift", at: [10, 8], props: nil)! as! OldDrift
-        d.hits = 1; d.step = 1                                  // second attack of phase 2
-        for _ in 0..<sec(2.5) { d.update(dt: Tuning.step, world: w) }
+        d.hits = 2                                              // phase 3 opens with icicles
+        for _ in 0..<sec(2.2) { d.update(dt: Tuning.step, world: w) }
         expect(w.spawned.filter { $0.kind == "fallingIcicle" }.count == 3, "spawned \(w.spawned.map(\.kind))")
     }
     test("testWhippedSnowballHitsBoss") {
@@ -31,7 +31,8 @@ func runBossTests() {
             while !w.spawned.contains(where: { $0.kind == "giantSnowball" }) && t < 20 { d.update(dt: Tuning.step, world: w); t += Tuning.step }
             return t
         }
-        expect(firstSnowballTime(hits: 2) < firstSnowballTime(hits: 0) * 0.9)
+        let (a, b) = (OldDrift(kind: "oldDrift", at: .zero, props: [:]), OldDrift(kind: "oldDrift", at: .zero, props: [:])); b.hits = 4
+        expect(b.speedMul > a.speedMul); expect(firstSnowballTime(hits: 0) < 3)
     }
     test("testFiveHitsDefeats") {
         let w = StubWorld(bossArena, pomAt: Vec2(x: 640, y: 64))
@@ -49,5 +50,28 @@ func runBossTests() {
         s.pom.kill(); sessRun(s, sec(1), held(), prev: &p)
         expect(d.hits == 2 && s.pom.isAlive, "keeps the damage already done")
         expect(!s.actors.contains { $0.kind == "giantSnowball" || $0.kind == "fallingIcicle" })
+    }
+    test("testSnowballsAlwaysRollInFromFarAway") {
+        for hits in 0..<OldDrift.maxHits { for x in stride(from: 60.0, to: 1260, by: 100) {
+            let w = StubWorld(bossArena, pomAt: Vec2(x: x, y: 64))
+            let d = ActorRegistry.make(kind: "oldDrift", at: [10, 8], props: nil)! as! OldDrift
+            d.hits = hits
+            for _ in 0..<sec(9) { d.update(dt: Tuning.step, world: w) }
+            for b in w.spawned where b.kind == "giantSnowball" {
+                let gap = abs(b.box.center.x - x)
+                expect(gap > 450, "phase \(hits + 1), Pom at \(Int(x)): snowball appears \(Int(gap)) px away")
+                expect(b.vel.x * (x - b.box.center.x) > 0, "rolls toward him")
+            }
+        } }
+    }
+    test("testBellyFlopShowsWhereItLandsInTimeToRun") {
+        let w = StubWorld(bossArena, pomAt: Vec2(x: 640, y: 64))
+        let d = ActorRegistry.make(kind: "oldDrift", at: [10, 8], props: nil)! as! OldDrift; d.hits = 4
+        while d.phase != .swooping && w.events.isEmpty { d.update(dt: Tuning.step, world: w); if case .tell(.swoop, let t) = d.phase, t < OldDrift.lockTime { break } }
+        let spot = d.target.x; expectClose(spot, 640, tol: 1); expect(d.hint == .dodgeFlop)
+        w.pom = Pom(at: Vec2(x: 1000, y: 64))                  // he runs once the spot is set
+        for _ in 0..<sec(2) where !d.isDizzy { d.update(dt: Tuning.step, world: w) }
+        d.update(dt: Tuning.step, world: w)
+        expectClose(d.box.center.x, spot, tol: 1, "lands where it said"); expect(d.hint == .bonk)
     }
 }

@@ -29,6 +29,12 @@ enum LevelCheck {
                 if !p.missedOrnaments.isEmpty { print("    ornaments out of reach: \(p.missedOrnaments)") }
                 if !p.missedMints.isEmpty { print("    peppermints out of reach:", p.missedMints.map { "\(Int($0[0])),\(Int($0[1]))" }.joined(separator: " ")) }
                 if !p.complete { failed = true }
+                else if ProcessInfo.processInfo.environment["ARROWS"] != nil {
+                    let a = Pathfinder.arrows(p.legs, def)
+                    let text = "[" + a.map { "[\(Int($0[0])),\(Int($0[1])),\(Int($0[2]))]" }.joined(separator: ",") + "]\n"
+                    try text.write(to: dir.appendingPathComponent("levels/\(id).arrows.json"), atomically: true, encoding: .utf8)
+                    print("    \(a.count) signposts")
+                }
             } catch {
                 print("\(id) LOAD ERROR: \(error)"); failed = true
             }

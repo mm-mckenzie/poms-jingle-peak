@@ -30,6 +30,8 @@ final class LevelScene: GameScene {
     /// Lantern-light overlay for caves; alpha follows how dark it should be.
     var darkness: SKSpriteNode?
     var trackNode = SKNode()
+    let cues = BossCues()
+    var lastPower: PowerKind?
 
     init(router: SceneRouter, id: String, def: LevelDefinition, test: TestRun? = nil) {
         levelId = id; self.test = test
@@ -66,6 +68,8 @@ final class LevelScene: GameScene {
         avoid.insert(Int(session.def.data.goal[0])); avoid.insert(Int(session.def.data.start[0]))
         world.addChild(PropArt.decorate(map: session.map, theme: theme, avoid: avoid))
         drawTracks()
+        world.addChild(Guides.arrows(session.def)); world.addChild(Guides.powerEnds(session))
+        if session.isBoss { world.addChild(cues) }
         for r in session.ropes { let n = RopeNode(rope: r); world.addChild(n); ropeNodes.append(n) }
         effects.zPosition = 40; world.addChild(effects)
         pomNode.effectsLayer = effects; pomNode.zPosition = 30
@@ -145,6 +149,7 @@ final class LevelScene: GameScene {
                 for (id, n) in actorNodes where !session.actors.contains(where: { ObjectIdentifier($0) == id }) { n.removeFromParent(); actorNodes[id] = nil }
             case .pom(.fired): shake = 0.12; confetti(at: session.pom.body.box.center)
             case .gateOpened: shake = 0.2
+            case .powerLost: if let p = lastPower { hud.prompt.powerEnded(p, at: t) }
             case .bossSlam: shake = 0.35
             case .bossHit: shake = 0.25
             case .healed: sparkleBurst(at: session.pom.body.box.center, color: Palette.candyRed)
@@ -180,6 +185,7 @@ final class LevelScene: GameScene {
             if far { n.isHidden = true; continue }
             n.isHidden = false
             ActorViews.sync(n, a, t: t, clock: session.time)
+            if let g = a as? PowerupGift { n.alpha = session.pom.power == g.power ? 0.25 : 1 }   // already yours
         }
         for (i, r) in session.ropes.enumerated() {
             let far = abs(CGFloat(r.anchor.x) - camX) > 1300
@@ -201,7 +207,9 @@ final class LevelScene: GameScene {
         if abs(target - snowLevel) > 0.01 { snowLevel += (target - snowLevel) * min(1, dt * 1.5); Snow.setIntensity(snow, snowLevel) }
         syncDarkness(dt: dt)
         hud.sync(session)
-        if let d = session.actors.first(where: { $0 is OldDrift }) as? OldDrift { hud.syncBoss(d) }
+        if let d = session.actors.first(where: { $0 is OldDrift }) as? OldDrift { hud.syncBoss(d); cues.sync(session, d, t: t) }
+        if let p = session.pom.power { lastPower = p }
+        hud.prompt.sync(session, t: t, pad: router.input.hasController)
     }
 
     /// Cables behind gondolas and dotted trails for stars and trains, so their routes can be read ahead of time.
