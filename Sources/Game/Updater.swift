@@ -35,7 +35,10 @@ final class Updater {
             DispatchQueue.main.async {
                 guard let self else { return }
                 guard let data, (resp as? HTTPURLResponse)?.statusCode == 200 else { self.state = .failed("Couldn't reach GitHub."); done?(); return }
-                guard let info = UpdateFeed.parse(data, current: Updater.currentVersion) else { self.state = .upToDate; done?(); return }
+                guard let info = UpdateFeed.parse(data, current: Updater.currentVersion) else {
+                    try? FileManager.default.removeItem(at: self.folder)     // left over from the last update
+                    self.state = .upToDate; done?(); return
+                }
                 let app = Bundle.main.bundleURL
                 guard UpdateFeed.canReplace(appPath: app.path), FileManager.default.isWritableFile(atPath: app.deletingLastPathComponent().path) else {
                     self.state = .manual(info.version); done?(); return

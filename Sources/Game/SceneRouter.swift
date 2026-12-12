@@ -80,6 +80,14 @@ final class SceneRouter {
             input.forced = nil
             for (inp, d) in options.inputScript { acc += d; if scriptTime < acc { input.forced = inp; break } }
         }
+        if let dir = options.tour, let id = options.level, framesRendered % 40 == 0, let def = try? LevelLoader.load(id: id, dir: resources) {
+            let n = framesRendered / 40 - 1
+            if n > 0 { Screenshot.write(view: view, to: "\(dir)/\(id)-\(String(format: "%02d", n)).png") }
+            guard n < def.data.checkpoints.count else { NSApp.terminate(nil); return }
+            let s = LevelScene(router: self, id: id, def: def, test: TestRun(level: id, checkpoint: n, invincible: true))
+            s.session.pom.body.box.x += options.tourShift * Tuning.tile
+            view.presentScene(s)
+        }
         if let path = options.screenshot, framesRendered == options.frames {
             Screenshot.write(view: view, to: path)
             NSApp.terminate(nil)

@@ -15,6 +15,8 @@ struct DebugOptions {
     var bossHits: Int?
     var clicks: [(at: CGPoint, frame: Int)] = []
     var allowUpdates = false
+    var tour: String?      // folder for a picture of the level at every checkpoint
+    var tourShift = 0.0    // …taken this many tiles further on
     /// Scripted runs never look for updates (unless --allow-updates says so).
     var isAutomated: Bool { screenshot != nil || level != nil || scene != nil || !inputScript.isEmpty || !keys.isEmpty || !clicks.isEmpty }
 
@@ -29,6 +31,8 @@ struct DebugOptions {
             case "--screenshot": o.screenshot = next; i += 1
             case "--frames": o.frames = Int(next ?? "") ?? 60; i += 1
             case "--scene": o.scene = next; i += 1
+            case "--tour": o.tour = next; i += 1
+            case "--tour-shift": o.tourShift = Double(next ?? "") ?? 0; i += 1
             case "--allow-updates": o.allowUpdates = true
             case "--autoplay": o.autoplay = true
             case "--defeat-boss": o.defeatBoss = true
