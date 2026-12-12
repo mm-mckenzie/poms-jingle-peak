@@ -355,7 +355,7 @@
   "ropes": [
     {"kind": "climb", "at": [58, 10], "length": 7},
     {"kind": "swing", "at": [75, 13], "length": 4},
-    {"kind": "climb", "at": [354, 13], "length": 12},
+    {"kind": "climb", "at": [354, 17], "length": 16},
     {"kind": "climb", "at": [496, 9], "length": 7},
     {"kind": "climb", "at": [600, 19], "length": 9},
     {"kind": "climb", "at": [595, 24], "length": 5}

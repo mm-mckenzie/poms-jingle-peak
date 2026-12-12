@@ -3,6 +3,8 @@ import Foundation
 /// Plays a level with Pom's real physics, checkpoint to checkpoint (always starting from a standstill, like a
 /// respawn), and reports how long the quickest route it found takes. Enemies are ignored; tiles, spikes,
 /// ropes, wind, powerups, marshmallows, crumbling steps, moving platforms, cannons, bells and gates are not.
+/// It plays like an ordinary person: it changes its mind at most every 0.15 s and knows no roll-jump tricks,
+/// so "possible" means possible without stunts.
 enum Pathfinder {
     struct Leg { let from: Double, to: Double; let seconds: Double?; let furthest: Double }
     struct Ridden: Equatable { var index: Int; var t: Double }
@@ -51,13 +53,18 @@ enum Pathfinder {
             DispatchQueue.concurrentPerform(iterations: n) { i in let r = work(i); lock.lock(); out[i] = r; lock.unlock() }
             return out.map { $0! }
         }
-        rep.legs = spread(points.count - 1) { i in
-            let a = LevelSession.tileToPx(points[i].at), target = ActorRegistry.make(kind: points[i + 1].kind, at: points[i + 1].at, props: nil)!.box
+        /// The level as it stands on stretch i: gates whose bells are still ahead are shut.
+        func mapFor(_ i: Int) -> TileMap {
             var map = openMap
             for g in gates {
                 let id = g.props["id"] ?? 0, left = points[(i + 1)...].contains { $0.bell == id }
                 if left || !bells.contains(where: { ($0.props?["id"] ?? 0) == id }) { g.setTiles(&map, .solid) }
             }
+            return map
+        }
+        func box(_ s: Stop) -> AABB { ActorRegistry.make(kind: s.kind, at: s.at, props: nil)!.box }
+        rep.legs = spread(points.count - 1) { i in
+            let a = LevelSession.tileToPx(points[i].at), target = box(points[i + 1]), map = mapFor(i)
             let (secs, far) = leg(from: a, to: target, data: data, map: map, props: props, ropes: ropes, maxNodes: maxNodes)
             return Leg(from: points[i].at[0], to: points[i + 1].at[0], seconds: secs, furthest: far / Tuning.tile)
         }
@@ -92,7 +99,7 @@ enum Pathfinder {
         var map = map, ropes = ropes
         let winds = props.winds, springs = props.springs, plats = props.platforms
         func close(_ p: Platform, _ x: Double) -> Bool { let r = p.home; let d = (p.props["dx"] ?? 0) * Tuning.tile; return x > min(r.minX, r.minX + d) - 900 && x < max(r.maxX, r.maxX + d) + 900 }
-        let macro = 10                                 // frames each choice is held
+        let macro = 18                                 // frames each choice is held
         func h(_ p: Pom) -> Double {
             let dx = target.center.x - p.body.box.center.x
             return max(0, abs(dx) - 30) / 560 * 1.7 + abs(target.minY - p.body.box.minY) / 900
@@ -130,6 +137,7 @@ enum Pathfinder {
                 case .swinging: if act.rollHeld || act.moveY != 0 { continue }
                 default: if act.moveY != 0 || (act.rollHeld && !n.pom.body.onGround) { continue }
                 }
+                if n.pom.isRolling && act.jumpHeld { continue }
                 var m = n; var prev = n.input; var ok = true, reached = false
                 var active = -1
                 if case .swinging(let r) = m.pom.state, let p = m.pend { ropes[r].pendulum = p; active = r }
@@ -178,7 +186,7 @@ enum Pathfinder {
             }
             if nodes.count > maxNodes { break }
         }
-        if maxNodes != 250_000, ProcessInfo.processInfo.environment["ROOMS"] != nil { print("    stuck: nearest footing column \(Int(closest.0.x)) row \(Int(closest.0.y)), target column \(Int(target.center.x / Tuning.tile)) row \(Int(target.minY / Tuning.tile)), \(nodes.count) states") }
+        if maxNodes > 250_000, ProcessInfo.processInfo.environment["ROOMS"] != nil { print("    stuck: nearest footing column \(Int(closest.0.x)) row \(Int(closest.0.y)), target column \(Int(target.center.x / Tuning.tile)) row \(Int(target.minY / Tuning.tile)), \(nodes.count) states") }
         return (nil, far)
     }
 
