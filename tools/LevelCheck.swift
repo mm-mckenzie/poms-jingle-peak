@@ -23,10 +23,11 @@ enum LevelCheck {
                     if !r.unreachableOrnaments.isEmpty { failed = true }
                     continue
                 }
-                let p = Pathfinder.check(def), r = Reachability.check(def, checkpointsReachable: true)
-                print("\(id) \(p.complete ? "OK" : "FAILED"): \(def.map.width) columns, quickest route \(Int(p.seconds))s over \(p.legs.count) legs, ornaments \(orn - p.missedOrnaments.count)/\(orn), peppermints \(r.totalPeppermints - r.unreachablePeppermintCount)/\(r.totalPeppermints)")
+                let r = Reachability.check(def, checkpointsReachable: true), p = Pathfinder.check(def, mints: r.doubtful)
+                print("\(id) \(p.complete ? "OK" : "FAILED"): \(def.map.width) columns, quickest route \(Int(p.seconds))s over \(p.legs.count) legs, ornaments \(orn - p.missedOrnaments.count)/\(orn), peppermints \(r.totalPeppermints - p.missedMints.count)/\(r.totalPeppermints)")
                 for l in p.legs where l.seconds == nil { print("    BLOCKED between column \(Int(l.from)) and \(Int(l.to)): got as far as \(Int(l.furthest))") }
                 if !p.missedOrnaments.isEmpty { print("    ornaments out of reach: \(p.missedOrnaments)") }
+                if !p.missedMints.isEmpty { print("    peppermints out of reach:", p.missedMints.map { "\(Int($0[0])),\(Int($0[1]))" }.joined(separator: " ")) }
                 if !p.complete { failed = true }
             } catch {
                 print("\(id) LOAD ERROR: \(error)"); failed = true

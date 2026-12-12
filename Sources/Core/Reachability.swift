@@ -5,6 +5,8 @@ public struct ReachReport: Equatable {
     public var unreachableOrnaments: [Int]
     public var unreachablePeppermintCount: Int
     public var totalPeppermints: Int
+    /// Where those peppermints are.
+    public var doubtful: [[Double]] = []
 }
 
 /// Approximate static check that a level can be finished and its collectibles reached,
@@ -225,6 +227,7 @@ public enum Reachability {
             goalReachable: goalOK,
             unreachableOrnaments: ornaments.filter { !itemReachable($0.at) }.map { Int($0.props?["index"] ?? 0) }.sorted(),
             unreachablePeppermintCount: mints.filter { !itemReachable($0.at) }.count,
-            totalPeppermints: mints.count)
+            totalPeppermints: mints.count,
+            doubtful: mints.filter { !itemReachable($0.at) }.map(\.at))
     }
 }

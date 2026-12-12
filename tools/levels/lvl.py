@@ -8,7 +8,7 @@ class Level:
         self.id, self.w, self.h = id, w, h
         self.g = [["."] * w for _ in range(h)]
         self.meta = dict(id=id, name=name, theme=theme, music=music, snow=snow, start=start,
-                         goal=goal or [w - 3, 1], checkpoints=[], actors=[], ropes=[], sections=[], boss=boss)
+                         goal=goal or [w - 3, 1], checkpoints=[], actors=[], ropes=[], sections=[], boss=boss, dark=[])
 
     def fill(self, c0, c1, r0, r1, ch="#"):
         for r in range(max(0, r0), min(self.h, r1 + 1)):
@@ -50,6 +50,7 @@ class Level:
     def bonus(self, c, r):
         """A little diamond of peppermints: a reward for exploring."""
         self.mints([(c - .7, r), (c + .7, r), (c, r + .7), (c, r - .7)])
+    def dark(self, c0, c1): self.meta["dark"].append([c0, c1])
     def crop(self, w):
         self.w = w; self.g = [row[:w] for row in self.g]
     def checkpoint(self, c, r): self.meta["checkpoints"].append([c, r])

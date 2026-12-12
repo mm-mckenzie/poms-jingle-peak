@@ -9,6 +9,7 @@ enum Pathfinder {
     /// The fixed furniture of a level.
     struct Props { var winds: [Actor] = [], springs: [AABB] = [], poppers: [Popper] = [], platforms: [Platform] = [] }
     struct Report {
+        var missedMints: [[Double]] = []
         var legs: [Leg] = []
         var missedOrnaments: [Int] = []
         var complete: Bool { legs.allSatisfy { $0.seconds != nil } && missedOrnaments.isEmpty }
@@ -17,7 +18,7 @@ enum Pathfinder {
     struct Key: Hashable { let a: Int32, b: Int32, c: Int32, d: Int32 }
     struct Node { var pom: Pom; var input: InputState; var pend: Pendulum?; var t: Double; var ride: Ridden? = nil }
 
-    static func check(_ def: LevelDefinition, maxNodes: Int = 1_500_000) -> Report {
+    static func check(_ def: LevelDefinition, maxNodes: Int = 1_500_000, mints: [[Double]] = []) -> Report {
         ActorRegistry.registerDefaults()
         let data = def.data
         var map = def.map
@@ -44,23 +45,31 @@ enum Pathfinder {
         }
         let openMap = map
         var rep = Report()
-        for i in 0..<(points.count - 1) {
+        // Every stretch, ornament and doubtful peppermint is its own search, so spread them over the cores.
+        func spread<T>(_ n: Int, _ work: @escaping (Int) -> T) -> [T] {
+            var out = [T?](repeating: nil, count: n); let lock = NSLock()
+            DispatchQueue.concurrentPerform(iterations: n) { i in let r = work(i); lock.lock(); out[i] = r; lock.unlock() }
+            return out.map { $0! }
+        }
+        rep.legs = spread(points.count - 1) { i in
             let a = LevelSession.tileToPx(points[i].at), target = ActorRegistry.make(kind: points[i + 1].kind, at: points[i + 1].at, props: nil)!.box
-            map = openMap
+            var map = openMap
             for g in gates {
                 let id = g.props["id"] ?? 0, left = points[(i + 1)...].contains { $0.bell == id }
                 if left || !bells.contains(where: { ($0.props?["id"] ?? 0) == id }) { g.setTiles(&map, .solid) }
             }
             let (secs, far) = leg(from: a, to: target, data: data, map: map, props: props, ropes: ropes, maxNodes: maxNodes)
-            rep.legs.append(Leg(from: points[i].at[0], to: points[i + 1].at[0], seconds: secs, furthest: far / Tuning.tile))
+            return Leg(from: points[i].at[0], to: points[i + 1].at[0], seconds: secs, furthest: far / Tuning.tile)
         }
-        // Every Golden Ornament, from the checkpoint before it (or the one before that).
-        for o in data.actors where o.type == "goldenOrnament" {
-            let box = ActorRegistry.make(kind: o.type, at: o.at, props: o.props)!.box
-            let before = saves.filter { $0[0] <= o.at[0] + 12 }.suffix(3).reversed()
-            let got = before.contains { leg(from: LevelSession.tileToPx($0), to: box, data: data, map: openMap, props: props, ropes: ropes, maxNodes: maxNodes).0 != nil }
-            if !got { rep.missedOrnaments.append(Int(o.props?["index"] ?? 0)) }
+        /// Can he get there from one of the last few checkpoints before it?
+        func reachable(_ box: AABB, _ at: [Double], tries: Int, nodes: Int) -> Bool {
+            saves.filter { $0[0] <= at[0] + 12 }.suffix(tries).reversed().contains { leg(from: LevelSession.tileToPx($0), to: box, data: data, map: openMap, props: props, ropes: ropes, maxNodes: nodes).0 != nil }
         }
+        let orns = data.actors.filter { $0.type == "goldenOrnament" }
+        let got = spread(orns.count) { reachable(ActorRegistry.make(kind: orns[$0].type, at: orns[$0].at, props: orns[$0].props)!.box, orns[$0].at, tries: 3, nodes: min(maxNodes, 700_000)) }
+        rep.missedOrnaments = zip(orns, got).filter { !$1 }.map { Int($0.0.props?["index"] ?? 0) }
+        let ok = spread(mints.count) { reachable(ActorRegistry.make(kind: "peppermint", at: mints[$0], props: nil)!.box, mints[$0], tries: 2, nodes: 250_000) }
+        rep.missedMints = zip(mints, ok).filter { !$1 }.map { $0.0 }
         return rep
     }
 
@@ -107,7 +116,7 @@ enum Pathfinder {
         start.pom.power = powers[min(map.width, max(0, Int(from.x / Tuning.tile)))]
         var heap = Heap(); var nodes = [start]; var seen: Set<Key> = [key(start)]
         heap.push(h(start.pom), 0)
-        var far = from.x
+        var far = from.x, closest = (Vec2.zero, Double.infinity)      // for reports: the nearest place he could stand
         while let (_, idx) = heap.pop() {
             let n = nodes[idx]
             let near = plats.indices.filter { close(plats[$0], n.pom.body.box.x) }
@@ -160,12 +169,14 @@ enum Pathfinder {
                 if reached { return (m.t, target.center.x) }
                 m.input = act
                 far = max(far, m.pom.body.box.center.x)
+                if m.pom.body.onGround { let q = Vec2(x: (m.pom.body.box.center.x / Tuning.tile).rounded(.down), y: (m.pom.body.box.minY / Tuning.tile).rounded()), d = abs(q.x - target.center.x / Tuning.tile) + 3 * abs(q.y - target.minY / Tuning.tile); if d < closest.1 { closest = (q, d) } }
                 guard m.pom.body.box.center.x < target.maxX + 24 * Tuning.tile else { continue }
                 guard seen.insert(key(m)).inserted else { continue }
                 nodes.append(m); heap.push(m.t + h(m.pom), nodes.count - 1)
             }
             if nodes.count > maxNodes { break }
         }
+        if maxNodes > 1_000_000, ProcessInfo.processInfo.environment["ROOMS"] != nil { print("    stuck: nearest footing column \(Int(closest.0.x)) row \(Int(closest.0.y)), target column \(Int(target.center.x / Tuning.tile)) row \(Int(target.minY / Tuning.tile)), \(nodes.count) states") }
         return (nil, far)
     }
 

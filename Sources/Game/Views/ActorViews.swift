@@ -48,7 +48,7 @@ enum ActorViews {
         case "nutcracker": n.addChild(sprite(EnemyArt.nutcracker(windUp: false), CGSize(width: 84, height: 108)))
         case "candyShot": n.addChild(sprite(EnemyArt.candyShot(), CGSize(width: 36, height: 36), anchorY: 0.5))
         case "crumble": n.addChild(sprite(EnemyArt.crumble(), CGSize(width: 70, height: 34), anchorY: 1))
-        case "gondola": n.addChild(sprite(EnemyArt.gondola(CGFloat(a.box.w)), CGSize(width: a.box.w + 12, height: 120)))
+        case "gondola", "cableCar": n.addChild(sprite(EnemyArt.gondola(CGFloat(a.box.w)), CGSize(width: a.box.w + 12, height: 120)))
         case "twinkle":
             let g = Int(a.props["group"] ?? 0)
             n.addChild(sprite(EnemyArt.twinkle(CGFloat(a.box.w), group: g, lit: true), CGSize(width: a.box.w + 8, height: 40)))
@@ -130,6 +130,10 @@ enum ActorViews {
             let q = (a as! Marshmallow).squash, k = q < 0.5 ? cos(q * 25) * (0.5 - q) * 0.7 : 0
             s.xScale = CGFloat(1 + k); s.yScale = CGFloat(1 - k)
         case "gondola": n.position = CGPoint(x: b.center.x, y: b.minY - 4)
+        case "cableCar":
+            let r = a as! Ride
+            n.isHidden = r.rect(clock, ride: r.rideTime) == nil
+            n.position = CGPoint(x: b.center.x, y: b.minY - 4)
         case "twinkle":
             n.position = CGPoint(x: b.center.x, y: b.minY - 6)
             let g = (a as! Twinkle).glow(clock); s.alpha = CGFloat(g)

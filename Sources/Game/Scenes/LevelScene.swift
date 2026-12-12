@@ -204,7 +204,7 @@ final class LevelScene: GameScene {
         trackNode.zPosition = 1; world.addChild(trackNode)
         for p in session.platforms where !(p is Twinkle) {
             let path = CGMutablePath(), n = 48
-            let lift: CGFloat = p is Gondola ? 111 : (p.kind == "toyTrain" ? -22 : -10)
+            let lift: CGFloat = p is Gondola || p.kind == "cableCar" ? 93 : (p.kind == "toyTrain" ? -22 : -10)
             for k in 0...n {
                 let h = p.trackPoint(Double(k) / Double(n)), q = CGPoint(x: CGFloat(h.x), y: CGFloat(h.y) + lift)
                 if k == 0 { path.move(to: q) } else { path.addLine(to: q) }

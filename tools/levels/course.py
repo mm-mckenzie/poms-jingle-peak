@@ -8,6 +8,7 @@ FOES = {"g": "grumpyGift", "h": "hollyHedgehog", "f": "fruitcakeBlob", "n": "nut
 class Course:
     def __init__(self, L, x, h, floor="#"):
         self.L, self.x, self.h, self.floor = L, x, h, floor
+        self.drawn = []
         self.last_cp = max([k[0] for k in L.meta["checkpoints"]], default=x)
 
     # ── basics ──
@@ -29,8 +30,6 @@ class Course:
     def play(self, pieces):
         for p in pieces:
             p(self); self.cp()
-            if self.h > 12: drop(self.h - 4 - self.x % 3, "g")(self); self.cp()   # climbed too high: tumble back down
-            assert 2 <= self.h <= 16, f"height {self.h} after column {self.x}"
 
     def finish(self, n=16):
         self.cp(force=self.x - self.last_cp > 20)
