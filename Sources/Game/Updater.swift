@@ -19,6 +19,12 @@ final class Updater {
     private let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("PomsJinglePeak-update")
     static var currentVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
 
+    /// The version of the copy the last update was installed from, if it is still in the cache.
+    var stagedVersion: String? {
+        let plist = folder.appendingPathComponent("new.app/Contents/Info.plist")       // not Bundle(url:), which remembers old answers
+        return NSDictionary(contentsOf: plist)?["CFBundleShortVersionString"] as? String
+    }
+
     private struct Problem: Error { let text: String; init(_ t: String) { text = t } }
     private lazy var session: URLSession = {
         let c = URLSessionConfiguration.ephemeral

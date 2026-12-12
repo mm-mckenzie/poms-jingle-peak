@@ -28,6 +28,7 @@ enum LevelCheck {
                 for l in p.legs where l.seconds == nil { print("    BLOCKED between column \(Int(l.from)) and \(Int(l.to)): got as far as \(Int(l.furthest))") }
                 if !p.missedOrnaments.isEmpty { print("    ornaments out of reach: \(p.missedOrnaments)") }
                 if !p.missedMints.isEmpty { print("    peppermints out of reach:", p.missedMints.map { "\(Int($0[0])),\(Int($0[1]))" }.joined(separator: " ")) }
+                for l in p.legs { for h in Pathfinder.hooks(l, def.map) { print("    hook jump at \(Int(h.x)),\(Int(h.y))") } }
                 if !p.complete { failed = true }
                 else if ProcessInfo.processInfo.environment["ARROWS"] != nil {
                     let a = Pathfinder.arrows(p.legs, def)

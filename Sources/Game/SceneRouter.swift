@@ -33,8 +33,12 @@ final class SceneRouter {
     /// The level-testing panel only exists on a Mac whose save folder holds a file called "tester".
     var isTester: Bool { FileManager.default.fileExists(atPath: save.dir.appendingPathComponent("tester").path) }
     var testChoice = TestRun()
+    /// The updater has just swapped the game: say so on the title screen.
+    var justUpdated = false
 
     func start() {
+        // Before checking again, which tidies away the evidence.
+        justUpdated = options.showUpdated || (!options.isAutomated || options.allowUpdates) && WhatsNew.shouldGreet(staged: updater.stagedVersion, current: Updater.currentVersion, greeted: save.data.greetedVersion)
         if save.data.settings.autoUpdate && (!options.isAutomated || options.allowUpdates) { updater.check() }
         // Owned by the router, not a scene, so a restart can't clear it: pause whatever level is showing.
         let pauseLevel: () -> Void = { [weak self] in

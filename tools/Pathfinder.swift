@@ -83,6 +83,17 @@ enum Pathfinder {
         return rep
     }
 
+    /// Jumps where he has to swing out from under a ledge and curl back onto it: possible, but nasty.
+    static func hooks(_ l: Leg, _ map: TileMap) -> [Spot] {
+        var out: [Spot] = []; let held = l.path.indices.filter { l.path[$0].held }
+        for (a, b) in zip(held, held.dropFirst()) where b - a > 1 {
+            let p = l.path[a], q = l.path[b], xs = l.path[a...b].map(\.x)
+            let above = (Int(p.y.rounded()) + 2)...max(Int(p.y.rounded()) + 2, Int(q.y.rounded()) - 1)
+            if q.y - p.y >= 2, above.contains(where: { map.tile(Int(p.x), $0).isSolid }), min(p.x, q.x) - xs.min()! > 0.6 || xs.max()! - max(p.x, q.x) > 0.6 { out.append(p) }
+        }
+        return out
+    }
+
     /// Signposts for a route: wherever the way on stops being "keep going right", and where it becomes that again.
     static func arrows(_ legs: [Leg], _ def: LevelDefinition) -> [[Double]] {
         var out: [[Double]] = []
@@ -94,12 +105,19 @@ enum Pathfinder {
             while i < p.count - 1 {
                 guard let j = p.indices.first(where: { $0 > i && hypot(p[$0].x - p[i].x, p[$0].y - p[i].y) >= 3.2 }) else { break }
                 let dx = p[j].x - p[i].x, dy = p[j].y - p[i].y
-                let d = (Int((atan2(dy, dx) / (.pi / 4)).rounded()) + 8) % 8
+                var d = (Int((atan2(dy, dx) / (.pi / 4)).rounded()) + 8) % 8
+                let feet = Int(p[i].y.rounded()), top = Int(p[j].y.rounded())
+                if (1...3).contains(d), top > feet + 2, (feet + 2..<top).contains(where: { m.tile(Int(p[i].x), $0).isSolid }) {
+                    // The way up is blocked right here: point to the side he goes round by.
+                    let xs = l.path.drop { $0.x != p[i].x || $0.y != p[i].y }.prefix { $0.x != p[j].x || $0.y != p[j].y }.map(\.x)
+                    d = (xs.max() ?? 0) - p[i].x > p[i].x - (xs.min() ?? 0) ? 0 : 4
+                }
                 defer { i = j; last = d }
                 if d == 0 && last == 0 || d == last && d != 0 && (out.last.map { hypot($0[0] - p[i].x, $0[1] - p[i].y) < 9 } ?? false) { continue }
                 if Pathfinder.power(def.data, p[i].x * Tuning.tile) == .rocketSled { continue }
                 let c = Int(p[i].x), base = Int(p[i].y.rounded())
-                guard let r = [2, 3, 1].map({ base + $0 }).first(where: { clear(c, $0) }) else { continue }
+                // Never on the far side of a ceiling: everything between his feet and the sign must be open.
+                guard let r = [2, 3, 1].map({ base + $0 }).first(where: { (base...$0).allSatisfy { clear(c, $0) } }) else { continue }
                 if out.contains(where: { abs($0[0] - Double(c)) < 3 && abs($0[1] - Double(r)) < 3 }) { continue }
                 out.append([Double(c), Double(r), Double(d)])
             }

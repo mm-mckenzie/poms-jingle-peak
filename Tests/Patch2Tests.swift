@@ -130,6 +130,20 @@ func runPatch2Tests() {
     }
 
     // ── Updater ──
+    test("testUpdatedCardShowsOnceAndOnlyAfterAnAutoUpdate") {
+        expect(WhatsNew.shouldGreet(staged: "1.1.4", current: "1.1.4", greeted: ""), "first start after an auto-update")
+        expect(WhatsNew.shouldGreet(staged: "1.1.5", current: "1.1.5", greeted: "1.1.4"), "every later update too")
+        expect(!WhatsNew.shouldGreet(staged: "1.1.4", current: "1.1.4", greeted: "1.1.4"), "only once")
+        expect(!WhatsNew.shouldGreet(staged: nil, current: "1.1.4", greeted: ""), "installed by hand")
+        expect(!WhatsNew.shouldGreet(staged: "1.1.5", current: "1.1.4", greeted: ""), "downloaded but not installed yet")
+        let old = try JSONDecoder().decode(SaveData.self, from: Data(#"{"version":1,"levels":{},"seenIntro":true}"#.utf8))
+        expect(old.greetedVersion == "" && old.seenIntro, "saves from before this still load")
+    }
+    test("testWhatsNewIsWrittenForThisRelease") {
+        let plist = NSDictionary(contentsOfFile: "Resources/Info.plist")!
+        expect(plist["CFBundleShortVersionString"] as? String == WhatsNew.version, "update WhatsNew.swift for this release")
+        expect((1...3).contains(WhatsNew.lines.count), "the card fits three lines")
+    }
     test("testVersionsCompareNumerically") {
         expect(Version("1.1.2")! > Version("1.1.1")!); expect(Version("1.10")! > Version("1.9.9")!)
         expect(Version("v1.2")! == Version("1.2.0")!); expect(Version("1.x") == nil); expect(Version("") == nil)
