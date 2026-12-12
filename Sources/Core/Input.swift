@@ -5,7 +5,7 @@ public struct InputState: Equatable {
     public var moveX = 0.0, moveY = 0.0
     public var jumpHeld = false, rollHeld = false, whipHeld = false, pauseHeld = false
     public var jumpPressed = false, rollPressed = false, whipPressed = false, pausePressed = false
-    /// W/Up and S/Down: extra jump and roll keys. Pom decides when they count (on ropes Up holds on; Down
+    /// W/Up and S/Down: extra jump and roll keys. Pom decides when they count (on ropes holding Up climbs or hangs on; Down
     /// stays "drop through" on one-way platforms), and menus ignore them.
     public var altJumpHeld = false, altRollHeld = false
     public var altJumpPressed = false, altRollPressed = false

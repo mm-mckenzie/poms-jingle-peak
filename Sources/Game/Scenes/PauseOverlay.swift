@@ -92,10 +92,10 @@ final class PauseOverlay: SKNode {
     func showControls() {
         mode = 1; mainMenu.isHidden = true
         let n = SKNode()
-        let rows = [("Move", "Arrows / WASD", "Stick / D-pad"), ("Jump", "Space / Z / W / ↑", "Ⓐ"), ("Ropes", "Hold W / ↑, Space off", "Stick up, Ⓐ off"), ("Snowball Roll", "X / Shift / S / ↓", "Ⓧ"),
+        let rows = [("Move", "Arrows / WASD", "Stick / D-pad"), ("Jump", "Space / Z / W / ↑", "Ⓐ"), ("Ropes", "Hold W / ↑ to climb", "Stick up"), ("Jump off rope", "Space, or ← → + W / ↑", "Ⓐ"), ("Snowball Roll", "X / Shift / S / ↓", "Ⓧ"),
                     ("Scarf Whip", "C", "Ⓑ"), ("Pause", "Esc / P", "Menu"), ("Drop through", "Down + Jump", "Down + Ⓐ")]
         for (i, r) in rows.enumerated() {
-            let y = CGFloat(130 - i * 48)
+            let y = CGFloat(136 - i * 43)
             for (j, text) in [r.0, r.1, r.2].enumerated() {
                 let l = SKLabelNode(fontNamed: j == 0 ? "Avenir-Black" : "Avenir-Heavy")
                 l.text = text; l.fontSize = 28; l.fontColor = j == 0 ? Palette.gold : .white

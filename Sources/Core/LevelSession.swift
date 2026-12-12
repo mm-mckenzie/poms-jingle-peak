@@ -107,6 +107,7 @@ public final class LevelSession: ActorWorld {
             fixedStep(i)
             // Button presses only count on the first sub-step of a frame.
             i.jumpPressed = false; i.rollPressed = false; i.whipPressed = false; i.pausePressed = false
+            i.altJumpPressed = false; i.altRollPressed = false
         }
     }
 

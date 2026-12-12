@@ -6,16 +6,54 @@ func runV11Tests() {
     let air = Array(repeating: "............", count: 12) + ["############"]
 
     // ── Ropes ──
-    test("testUpKeepsHangingOnSwing") {
+    test("testUpHangsWhileHeldAndJumpsOffWhenPressedAgain") {
         var m = mapOf(air); var p = InputState()
         var ropes = [Rope(kind: .swing, anchor: Vec2(x: 380, y: 760), length: 300)]
         var pom = Pom(at: Vec2(x: 380, y: 375)); pom.body.vel.y = -10
-        run(&pom, &m, 2, held(), prev: &p, ropes: &ropes)
-        expect(pom.state == .swinging(rope: 0), "on the swing (\(pom.state))")
-        run(&pom, &m, sec(0.5), altHeld(x: 1, y: 1, upJump: true), prev: &p, ropes: &ropes)
-        expect(pom.state == .swinging(rope: 0), "W/Up holds on instead of letting go")
-        let ev = run(&pom, &m, 2, altHeld(x: 1, y: 1, upJump: true, jump: true), prev: &p, ropes: &ropes)
-        expect(ev.contains(.releasedRope), "Space jumps off")
+        p = altHeld(y: 1, upJump: true)                         // W already held when he catches the swing
+        run(&pom, &m, sec(0.5), altHeld(y: 1, upJump: true), prev: &p, ropes: &ropes)
+        expect(pom.state == .swinging(rope: 0), "holding W keeps hanging (\(pom.state))")
+        run(&pom, &m, 3, held(), prev: &p, ropes: &ropes)
+        expect(pom.state == .swinging(rope: 0), "letting go of W keeps hanging")
+        let ev = run(&pom, &m, 2, altHeld(x: 1, y: 1, upJump: true), prev: &p, ropes: &ropes)
+        expect(ev.contains(.releasedRope) && pom.body.vel.y > 500, "pressing W jumps off (\(pom.state))")
+        run(&pom, &m, sec(0.4), altHeld(x: 1, y: 1, upJump: true), prev: &p, ropes: &ropes)
+        expect(pom.state == .normal, "and doesn't snap straight back on")
+    }
+    func climber(_ y: Double) -> (Pom, TileMap, [Rope]) {
+        var pom = Pom(at: Vec2(x: 380, y: y)); pom.body.vel.y = -10
+        return (pom, mapOf(air), [Rope(kind: .climb, anchor: Vec2(x: 380, y: 760), length: 500)])
+    }
+    test("testUpPlusDirectionJumpsOffClimbRope") {
+        for dir in [-1.0, 1.0] {
+            var (pom, m, ropes) = climber(400); var p = InputState()
+            run(&pom, &m, 3, held(), prev: &p, ropes: &ropes)
+            run(&pom, &m, 10, altHeld(y: 1, upJump: true), prev: &p, ropes: &ropes)
+            expect(pom.state == .climbing(rope: 0), "W alone climbs")
+            run(&pom, &m, 3, held(x: dir), prev: &p, ropes: &ropes)
+            let ev = run(&pom, &m, 2, altHeld(x: dir, y: 1, upJump: true), prev: &p, ropes: &ropes)
+            expect(ev.contains(.releasedRope) && pom.body.vel.x * dir > 300 && pom.body.vel.y > 500, "jumps off toward \(dir) (\(pom.state))")
+        }
+    }
+    test("testUpJumpsOffTopOfClimbRope") {
+        for dir in [0.0, 1.0] {
+            var (pom, m, ropes) = climber(600); var p = InputState()
+            run(&pom, &m, 3, held(), prev: &p, ropes: &ropes)
+            run(&pom, &m, sec(0.6), altHeld(y: 1, upJump: true), prev: &p, ropes: &ropes)
+            expect(pom.state == .climbing(rope: 0), "holding W waits at the top")
+            if dir == 0 { run(&pom, &m, 3, held(), prev: &p, ropes: &ropes) }   // tap W again; or keep holding and steer
+            let ev = run(&pom, &m, 2, altHeld(x: dir, y: 1, upJump: true), prev: &p, ropes: &ropes)
+            expect(ev.contains(.releasedRope), "dir \(dir): \(pom.state)")
+        }
+    }
+    test("testGrabbingFromGroundDoesNotJumpStraightOff") {
+        // One slow rendered frame runs several physics steps; the single W press must only grab the rope.
+        let json = basicJSON(extra: #","ropes":[{"kind":"climb","at":[5,9],"length":8.5}]"#)
+        let s = LevelSession(def: makeDef([String](repeating: String(repeating: ".", count: longFloor[0].count), count: 10) + [longFloor.last!], json))
+        s.pom = Pom(at: LevelSession.tileToPx([5, 1])); var p = InputState()
+        sessRun(s, 4, held(), prev: &p)
+        s.step(altHeld(x: 1, y: 1, upJump: true).withEdges(previous: p), dt: 1.0 / 30)
+        expect(s.pom.state == .climbing(rope: 0), "\(s.pom.state)")
     }
     test("testUpReachesForARopeFurtherAway") {
         for reach in [false, true] {

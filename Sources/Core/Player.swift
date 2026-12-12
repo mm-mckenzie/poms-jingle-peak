@@ -98,8 +98,10 @@ public struct Pom {
     func resolvingAltKeys(_ i: InputState) -> InputState {
         var r = i
         switch state {
-        case .climbing, .swinging, .dead:
-            break                                   // Up holds on (and climbs), Down slides or lets go; only Space jumps off
+        case .climbing, .dead:
+            break                                   // Up climbs; stepClimb decides when a press means "jump off"
+        case .swinging:
+            r.jumpPressed = r.jumpPressed || i.altJumpPressed   // holding Up hangs on, a new press jumps off
         case .normal, .rolling:
             r.jumpPressed = r.jumpPressed || i.altJumpPressed
             r.jumpHeld = r.jumpHeld || i.altJumpHeld
@@ -122,8 +124,12 @@ public struct Pom {
         if noReachTimer > 0 { noReachTimer -= dt }
         let reaching = rawInput.moveY > 0.5            // holding W/Up: stretch out for nearby ropes
         // Up next to a rope grabs it straight from the ground instead of jumping.
-        if case .normal = state, body.onGround, rawInput.altJumpPressed { tryGrab(&ropes, reaching: true, ev: &ev) }
-        let input = resolvingAltKeys(rawInput)         // after grabbing, so that press isn't also a jump
+        var raw = rawInput
+        if case .normal = state, body.onGround, raw.altJumpPressed {
+            tryGrab(&ropes, reaching: true, ev: &ev)
+            if state != .normal { raw.altJumpPressed = false }   // that press grabbed the rope; it isn't also a jump
+        }
+        let input = resolvingAltKeys(raw)
         bufferTimer = input.jumpPressed ? Tuning.jumpBuffer : max(0, bufferTimer - dt)
 
         if input.whipPressed && whipTimer <= 0 && state != .dead {
@@ -296,7 +302,10 @@ public struct Pom {
         body.box.y = min(body.box.y, rope.anchor.y - body.box.h)
         if body.box.maxY < bottom + 20 { release(index, ev: &ev); return }
         if abs(input.moveX) > 0.2 { facing = input.moveX > 0 ? 1 : -1 }
-        if input.jumpPressed {
+        // Up climbs, so it only jumps off when steering away from the rope or when there's no rope left to climb.
+        let steering = abs(input.moveX) > 0.2, atTop = body.box.maxY >= rope.anchor.y - 1
+        let upJump = (input.altJumpPressed && (steering || atTop)) || (input.altJumpHeld && steering && atTop)
+        if input.jumpPressed || upJump {
             body.vel = Vec2(x: (abs(input.moveX) > 0.2 ? facing : 0) * Tuning.runMax, y: Tuning.jumpVel * 0.8)
             release(index, ev: &ev)
         }
