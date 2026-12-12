@@ -5,8 +5,10 @@ final class Backdrop: SKNode {
     static let w: CGFloat = 1280, h: CGFloat = 720
     let factors: [CGFloat] = [0.1, 0.3, 0.6]
     var layers: [SKNode] = []
+    let scrolls: Bool
 
     init(theme: Theme) {
+        scrolls = theme.id != "treetop"      // the one-screen boss arena: its branches frame the view
         super.init()
         let sky = TextureCache.shared.sprite("sky.\(theme.id)", size: CGSize(width: Backdrop.w, height: Backdrop.h), anchor: .zero) { c in
             Backdrop.drawSky(c, theme)
@@ -33,7 +35,7 @@ final class Backdrop: SKNode {
     /// Called with the camera center; backdrop is a child of the camera.
     func scroll(camera p: CGPoint) {
         for (i, l) in layers.enumerated() {
-            let f = factors[i]
+            let f = scrolls ? factors[i] : 0
             var off = (p.x * f).truncatingRemainder(dividingBy: Backdrop.w)
             if off < 0 { off += Backdrop.w }
             l.position = CGPoint(x: -Backdrop.w / 2 - off, y: -Backdrop.h / 2 - min(120, max(-60, (p.y - 360) * f * 0.25)))
@@ -75,15 +77,15 @@ final class Backdrop: SKNode {
     }
 
     /// Periodic silhouette across the full width so the layer tiles seamlessly.
-    static func ridgePath(base: CGFloat, amp: CGFloat, waves: [CGFloat], phase: CGFloat) -> CGMutablePath {
+    static func ridgePath(base: CGFloat, amp: CGFloat, waves: [CGFloat], phase: CGFloat, overhang o: CGFloat = 0) -> CGMutablePath {
         let p = CGMutablePath()
-        p.move(to: CGPoint(x: 0, y: 0))
-        for x in stride(from: 0, through: w, by: 8) {
+        p.move(to: CGPoint(x: -o, y: 0))
+        for x in stride(from: -o, through: w + o, by: 8) {
             var y = base
             for (i, k) in waves.enumerated() { y += amp / CGFloat(i + 1) * sin(2 * .pi * k * x / w + phase * CGFloat(i + 1)) }
             p.addLine(to: CGPoint(x: x, y: y))
         }
-        p.addLine(to: CGPoint(x: w, y: 0)); p.closeSubpath()
+        p.addLine(to: CGPoint(x: w + o, y: 0)); p.closeSubpath()
         return p
     }
 
@@ -102,7 +104,9 @@ final class Backdrop: SKNode {
         default:
             let p = ridgePath(base: 110, amp: 40, waves: [3, 7], phase: 2.1)
             c.addPath(p); c.setFillColor(t.near.withAlphaComponent(["village", "ridge", "woods", "summit"].contains(t.id) ? 0.9 : 0.7).cgColor); c.fillPath()
-            c.addPath(p); c.setStrokeColor(Palette.outline.withAlphaComponent(0.25).cgColor); c.setLineWidth(3); c.strokePath()
+            // Outline the ridge line only (the path's sides would show as a seam where the layer repeats).
+            c.saveGState(); c.clip(to: CGRect(x: 0, y: 4, width: w, height: h))
+            c.addPath(ridgePath(base: 110, amp: 40, waves: [3, 7], phase: 2.1, overhang: 40)); c.setStrokeColor(Palette.outline.withAlphaComponent(0.25).cgColor); c.setLineWidth(3); c.strokePath(); c.restoreGState()
         }
     }
 
@@ -114,6 +118,7 @@ final class Backdrop: SKNode {
             var i = 0
             while x < w - 60 {
                 let hw = CGFloat(110 + hash2(i, 1) * 70), hh = CGFloat(90 + hash2(i, 2) * 70)
+                if x + hw + 14 > w { break }         // never cut a house at the tiling seam
                 let body = CGRect(x: x, y: 120, width: hw, height: hh)
                 c.roundRect(body, 6, fill: Palette.gingerbread.withAlphaComponent(0.95), stroke: Palette.outline.withAlphaComponent(0.6), width: 3)
                 c.poly([CGPoint(x: x - 12, y: 120 + hh), CGPoint(x: x + hw / 2, y: 120 + hh + 60), CGPoint(x: x + hw + 12, y: 120 + hh)],
@@ -154,7 +159,10 @@ final class Backdrop: SKNode {
             // A forest of giant candy canes between dark pines.
             for i in 0..<11 {
                 let x = CGFloat(i) * w / 11 + 20 + CGFloat(hash2(i, 1) * 40)
-                if i % 2 == 0 { drawPine(c, x: x, y: 118, scale: CGFloat(1.1 + hash2(i, 2) * 0.8), color: t.mid, lights: true, seed: i); continue }
+                if i % 2 == 0 {
+                    for wrap in [-w, 0, w] where x + wrap > -90 && x + wrap < w + 90 { drawPine(c, x: x + wrap, y: 118, scale: CGFloat(1.1 + hash2(i, 2) * 0.8), color: t.mid, lights: true, seed: i) }
+                    continue
+                }
                 let hh = CGFloat(200 + hash2(i, 3) * 150), r: CGFloat = 30
                 let p = CGMutablePath()
                 p.move(to: CGPoint(x: x, y: 100)); p.addLine(to: CGPoint(x: x, y: 100 + hh))
@@ -194,7 +202,7 @@ final class Backdrop: SKNode {
             for i in 0..<16 {
                 let x = CGFloat(i) * w / 16 + CGFloat(hash2(i, 1) * 40)
                 let s = CGFloat(0.7 + hash2(i, 2) * 0.6)
-                drawPine(c, x: x, y: 120, scale: s, color: t.mid, lights: true, seed: i)
+                for wrap in [-w, 0, w] where x + wrap > -60 && x + wrap < w + 60 { drawPine(c, x: x + wrap, y: 120, scale: s, color: t.mid, lights: true, seed: i) }
             }
             c.setFillColor(t.near.withAlphaComponent(0.8).cgColor); c.fill(CGRect(x: 0, y: 0, width: w, height: 124))
         default:

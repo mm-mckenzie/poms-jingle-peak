@@ -8,7 +8,7 @@ final class MapScene: GameScene {
     let pom = PomNode()
     var pomState = Pom(at: .zero)
     var nameLabel: SKNode?
-    var lastAxis = 0
+    var lastAxis: Int?      // nil until the first tick: a key still held from the last screen doesn't move Pom
     var mapPos: CGPoint?
 
     override func didMove(to view: SKView) {
@@ -104,7 +104,7 @@ final class MapScene: GameScene {
             pom.position = mapPos!
         }
         let axis = input.moveX > 0.5 ? 1 : (input.moveX < -0.5 ? -1 : 0)
-        if axis != 0 && axis != lastAxis, let m = router.manifest {
+        if axis != 0, let last = lastAxis, axis != last, let m = router.manifest {
             let ni = index + axis
             if ni >= 0 && ni < ids.count && router.save.isUnlocked(ids[ni], manifest: m) {
                 index = ni; router.audio?.play(.menuMove); updateName()

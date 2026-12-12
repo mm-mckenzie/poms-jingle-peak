@@ -62,6 +62,11 @@ final class SceneRouter {
     /// Called every frame; handles --screenshot/--frames.
     func frameRendered() {
         framesRendered += 1
+        for k in options.keys where k.frame == framesRendered {
+            for t in [NSEvent.EventType.keyDown, .keyUp] {
+                if let e = NSEvent.keyEvent(with: t, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: k.code) { NSApp.postEvent(e, atStart: false) }
+            }
+        }
         if !options.inputScript.isEmpty {
             if scriptStart == 0 { scriptStart = CACurrentMediaTime() }
             scriptTime = CACurrentMediaTime() - scriptStart

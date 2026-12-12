@@ -29,7 +29,8 @@ final class TitleScene: GameScene {
         t += dt
         pom.sync(pomState, events: [], dt: dt)
         pom.position = CGPoint(x: 1060, y: 150)
-        prompt.alpha = CGFloat(0.6 + 0.4 * sin(t * 3))
+        // Pulse by size: fading an outlined label lets its dark outline show through the letters.
+        prompt.setScale(CGFloat(1 + 0.04 * sin(t * 3)))
         if anyConfirm(input) {
             router.audio?.play(.menuSelect)
             if router.save.data.seenIntro { router.goMap() } else { router.show(IntroScene(router: router)) }

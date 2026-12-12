@@ -50,7 +50,7 @@ final class HUD: SKNode {
             c.circle(CGPoint(x: 24, y: 24), 20, fill: Palette.navy.withAlphaComponent(0.7), width: 3)
             for x in [16.0, 27] { c.roundRect(CGRect(x: x, y: 15, width: 6, height: 18), 2, fill: .white, width: 0) }
         }
-        pause.position = HUD.pauseButton; pause.alpha = 0.8; addChild(pause)
+        pause.position = HUD.pauseButton; pause.alpha = 0.95; addChild(pause)
         zPosition = 1000
     }
     required init?(coder: NSCoder) { fatalError() }

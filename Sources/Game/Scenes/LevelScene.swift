@@ -36,6 +36,7 @@ final class LevelScene: GameScene {
             let p = LevelSession.tileToPx(a)
             session.pom = Pom(at: p); session.lastCheckpoint = p
         }
+        if let h = router.options.bossHits { (session.actors.first { $0 is OldDrift } as? OldDrift)?.hits = h }
     }
     required init?(coder: NSCoder) { fatalError() }
 

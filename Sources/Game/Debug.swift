@@ -11,6 +11,8 @@ struct DebugOptions {
     var inputScript: [(InputState, Double)] = []
     var startAt: [Double]?
     var defeatBoss = false
+    var keys: [(code: UInt16, frame: Int)] = []
+    var bossHits: Int?
     var clicks: [(at: CGPoint, frame: Int)] = []
 
     static func parse(_ args: [String]) -> DebugOptions {
@@ -26,6 +28,13 @@ struct DebugOptions {
             case "--scene": o.scene = next; i += 1
             case "--autoplay": o.autoplay = true
             case "--defeat-boss": o.defeatBoss = true
+            case "--key":     // "0@60": a real key-down/key-up event (macOS key code) on that frame
+                for part in (next ?? "").split(separator: ";") {
+                    let n = part.split(separator: "@").compactMap { Int($0) }
+                    if n.count == 2 { o.keys.append((UInt16(n[0]), n[1])) }
+                }
+                i += 1
+            case "--boss-hits": o.bossHits = Int(next ?? ""); i += 1
             case "--click":   // "640,300@60; 640,200@120"
                 for part in (next ?? "").split(separator: ";") {
                     let n = part.split(whereSeparator: { ",@ ".contains($0) }).compactMap { Double($0) }
