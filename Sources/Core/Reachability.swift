@@ -29,6 +29,26 @@ public enum Reachability {
         var map = def.map
         let data = def.data
         for a in data.actors where a.type == "crumble" && a.at.count >= 2 { map.set(Int(a.at[0]), Int(a.at[1]), .oneWay) }
+        var flights: [(Int, Int)] = []
+        for a in data.actors where a.at.count >= 2 {
+            switch ActorRegistry.make(kind: a.type, at: a.at, props: a.props) {
+            case let p as Platform:
+                for k in 0...48 {
+                    let t = Double(k) / 48
+                    guard let r = p.rect(t * (p.props["period"] ?? 6), ride: p.rideLength.map { _ in t * ((p as? Ride)?.travel ?? 1) }) else { continue }
+                    let row = Int((r.maxY / Tuning.tile).rounded()) - 1
+                    for c in Int((r.minX / Tuning.tile).rounded())..<max(1, Int((r.maxX / Tuning.tile).rounded())) where map.tile(c, row) == .empty { map.set(c, row, .oneWay) }
+                }
+            case let c as Popper:
+                for k in 0...20 {
+                    let t = Double(k) / 20 * (c.props["time"] ?? 1)
+                    let x = Int((c.box.center.x + c.velocity.x * t) / Tuning.tile), y = Int((c.box.center.y + c.velocity.y * t) / Tuning.tile)
+                    if map.tile(x, y).isSolid { break }
+                    flights.append((x, y))
+                }
+            default: break
+            }
+        }
         let springs = Set(data.actors.filter { $0.type == "marshmallow" && $0.at.count >= 2 }.map { [Int($0.at[0]), Int($0.at[1])] })
         let ropes = data.ropes.filter { $0.at.count >= 2 }
         let zones = data.actors.filter { $0.type == "windZone" && $0.at.count >= 2 }
@@ -91,6 +111,7 @@ public enum Reachability {
 
         var seen: Set<Node> = [.ground(sc, sr)]
         var queue: [Node] = [.ground(sc, sr)]
+        for f in flights { let n = Node.air(f.0, f.1); if seen.insert(n).inserted { queue.append(n) } }
         func visit(_ n: Node) { if seen.insert(n).inserted { queue.append(n) } }
         if checkpointsReachable { for c in data.checkpoints { visit(.ground(Int(c[0]), Int(c[1]))) } }
 

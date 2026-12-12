@@ -16,6 +16,8 @@ public enum SessionEvent: Equatable {
     case healed
     case respawned
     case shatter
+    case bell(Int)
+    case gateOpened
 }
 
 /// What actors can see and do. Implemented by LevelSession.
@@ -129,6 +131,15 @@ public enum ActorRegistry {
         register("nutcracker", Nutcracker.self)
         register("candyShot", CandyShot.self)
         register("crumble", CrumbleStep.self)
+        register("gondola", Gondola.self)
+        register("twinkle", Twinkle.self)
+        register("rideStar", Ride.self)
+        register("toyTrain", Ride.self)
+        register("popper", Popper.self)
+        register("bell", Bell.self)
+        register("gate", Gate.self)
+        register("slush", Slush.self)
+        register("penguin", Penguin.self)
     }
 
     public static var registeredKinds: Set<String> { Set(types.keys) }

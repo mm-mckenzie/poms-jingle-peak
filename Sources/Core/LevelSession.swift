@@ -7,6 +7,7 @@ public final class LevelSession: ActorWorld {
     public var pom: Pom
     public var actors: [Actor] = []
     public var ropes: [Rope] = []
+    public private(set) var platforms: [Platform] = []
     public var time = 0.0
     public var peppermints = 0
     public var totalPeppermints = 0
@@ -41,6 +42,11 @@ public final class LevelSession: ActorWorld {
             if let a = ActorRegistry.make(kind: "checkpoint", at: c, props: ["index": Double(i)]) { actors.append(a) }
         }
         if !def.data.boss, let g = ActorRegistry.make(kind: "goal", at: def.data.goal, props: nil) { actors.append(g) }
+        for g in actors.compactMap({ $0 as? Gate }) {
+            let bells = actors.filter { $0 is Bell && $0.props["id"] == g.props["id"] }.count
+            g.total = max(1, bells); g.waiting = g.total
+        }
+        platforms = actors.compactMap { $0 as? Platform }
         ropes = def.data.ropes.compactMap { Rope(spec: $0) }
         totalPeppermints = actors.filter { $0.kind == "peppermint" }.count
     }
@@ -56,6 +62,7 @@ public final class LevelSession: ActorWorld {
         switch e {
         case .collected("peppermint"): peppermints += 1
         case .ornament(let i): ornaments.insert(i)
+        case .bell(let id): for a in actors { if let g = a as? Gate, Int(g.props["id"] ?? 0) == id { g.waiting -= 1 } }
         default: break
         }
         events.append(e)
@@ -124,8 +131,27 @@ public final class LevelSession: ActorWorld {
 
         var lift = 0.0
         for a in actors where a.alive { lift += a.lift(for: pom.body.box) }
+        let feet = pom.body.box.minY
+        let before = platforms.map { $0.rect(time - dt, ride: $0.rideTime) }
+        for p in platforms {
+            guard let t = p.rideTime, let len = p.rideLength else { continue }
+            p.rideTime = t + dt >= len ? nil : t + dt
+        }
+        let now = platforms.map { $0.rect(time, ride: $0.rideTime) }
+        if let i = pom.platform { Platforms.carry(&pom, from: before[i], to: now[i], map: &map) }
         let prevBottom = pom.body.box.minY
         for e in pom.step(input, dt: dt, map: &map, ropes: &ropes, windLift: lift) { emit(.pom(e)) }
+        let standing = pom.platform
+        var held: Int?
+        for (i, p) in platforms.enumerated() {
+            if let r = now[i] { p.box = r }
+            guard let a = before[i], let b = now[i], held == nil,
+                  Platforms.lands(pom, prevBottom: i == standing ? prevBottom : feet, from: i == standing ? b : a, to: b) else { continue }
+            held = i
+            if Platforms.settle(&pom, on: i, at: b) { emit(.pom(.landed)) }
+            if p.rideLength != nil && p.rideTime == nil { p.rideTime = 0 }
+        }
+        if held == nil { pom.platform = nil }
 
         let px = pom.body.box.center.x, wake = Tuning.wakeTiles * Tuning.tile
         for a in actors where a.alive && (!a.isEnemy || isBoss || abs(a.box.center.x - px) < wake) { a.update(dt: dt, world: self) }

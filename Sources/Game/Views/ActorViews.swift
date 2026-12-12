@@ -48,21 +48,46 @@ enum ActorViews {
         case "nutcracker": n.addChild(sprite(EnemyArt.nutcracker(windUp: false), CGSize(width: 84, height: 108)))
         case "candyShot": n.addChild(sprite(EnemyArt.candyShot(), CGSize(width: 36, height: 36), anchorY: 0.5))
         case "crumble": n.addChild(sprite(EnemyArt.crumble(), CGSize(width: 70, height: 34), anchorY: 1))
+        case "gondola": n.addChild(sprite(EnemyArt.gondola(CGFloat(a.box.w)), CGSize(width: a.box.w + 12, height: 120)))
+        case "twinkle":
+            let g = Int(a.props["group"] ?? 0)
+            n.addChild(sprite(EnemyArt.twinkle(CGFloat(a.box.w), group: g, lit: true), CGSize(width: a.box.w + 8, height: 40)))
+            let ghost = SKSpriteNode(texture: EnemyArt.twinkle(CGFloat(a.box.w), group: g, lit: false), size: CGSize(width: a.box.w + 8, height: 40)); ghost.anchorPoint = CGPoint(x: 0.5, y: 0); ghost.zPosition = -1; n.addChild(ghost)
+        case "rideStar": n.addChild(sprite(EnemyArt.star(CGFloat(a.box.w)), CGSize(width: a.box.w + 90, height: 110)))
+        case "toyTrain": n.addChild(sprite(EnemyArt.train(CGFloat(a.box.w)), CGSize(width: a.box.w + 96, height: 120)))
+        case "popper": let s = sprite(EnemyArt.popper(), CGSize(width: 130, height: 90), anchorY: 0.5); s.anchorPoint.x = 0.4; n.addChild(s)
+        case "bell": n.addChild(sprite(EnemyArt.bell(rung: false), CGSize(width: 90, height: 116)))
+        case "gate":
+            let g = a as! Gate; let h = g.height
+            n.addChild(sprite(EnemyArt.gate(h), CGSize(width: 72, height: CGFloat(h) * 64)))
+            for i in 0..<g.total { let b = SKShapeNode(circleOfRadius: 9); b.strokeColor = Palette.outline; b.lineWidth = 3; b.name = "lamp\(i)"; b.zPosition = 1; b.position = CGPoint(x: CGFloat(i) * 26 - CGFloat(g.total - 1) * 13, y: CGFloat(h) * 32); n.addChild(b) }
+        case "slush":
+            let s = a as! Slush, w = CGFloat(s.width)
+            let body = SKSpriteNode(color: SKColor(hex: 0xFF8FB4).withAlphaComponent(0.9), size: CGSize(width: w, height: 4000)); body.anchorPoint = CGPoint(x: 0.5, y: 1); n.addChild(body)
+            for i in 0..<Int(w / 48) { let b = SKShapeNode(ellipseOf: CGSize(width: 66, height: 40)); b.fillColor = Palette.snowWhite; b.strokeColor = Palette.outline; b.lineWidth = 3; b.name = "wave\(i)"; b.zPosition = -0.5; b.position.x = CGFloat(i) * 48 + 24 - w / 2; n.addChild(b) }
+        case "penguin": n.addChild(sprite(EnemyArt.penguin(frame: 0), CGSize(width: 92, height: 64)))
         default:
             NSLog("PomsJinglePeak: no view for actor kind \(a.kind)")
             n.addChild(SKSpriteNode(color: .magenta, size: CGSize(width: a.box.w, height: a.box.h)))
         }
-        n.zPosition = a.kind == "windZone" ? -3 : (a.kind == "avalanche" ? 80 : 10)
+        n.zPosition = a.kind == "windZone" ? -3 : (a.kind == "avalanche" ? 80 : (a.kind == "slush" ? 35 : (a is Platform ? 8 : 10)))
         return n
     }
 
-    static func sync(_ n: SKNode, _ a: Actor, t: Double) {
+    /// `clock` is the level's own clock (platforms run on it); `t` only drives decoration.
+    static func sync(_ n: SKNode, _ a: Actor, t: Double, clock: Double) {
         n.isHidden = !a.alive && a.kind != "checkpoint"
         let b = a.box
         if a.kind == "windZone" { n.position = CGPoint(x: b.minX, y: b.minY); return }
         if a.kind == "avalanche" {
             n.position = CGPoint(x: b.maxX, y: 640)
             n.isHidden = !(a as! Avalanche).active || !a.alive
+            return
+        }
+        if let sl = a as? Slush {
+            n.isHidden = !sl.active
+            n.position = CGPoint(x: sl.left + sl.width / 2, y: sl.front)
+            for c in n.children where c.name != nil { c.position.y = CGFloat(sin(t * 4 + Double(c.position.x) * 0.03) * 7) - 4 }
             return
         }
         guard let s = n.childNode(withName: "sprite") as? SKSpriteNode else { return }
@@ -104,6 +129,28 @@ enum ActorViews {
             n.position = CGPoint(x: b.center.x, y: b.minY - 2)
             let q = (a as! Marshmallow).squash, k = q < 0.5 ? cos(q * 25) * (0.5 - q) * 0.7 : 0
             s.xScale = CGFloat(1 + k); s.yScale = CGFloat(1 - k)
+        case "gondola": n.position = CGPoint(x: b.center.x, y: b.minY - 4)
+        case "twinkle":
+            n.position = CGPoint(x: b.center.x, y: b.minY - 6)
+            let g = (a as! Twinkle).glow(clock); s.alpha = CGFloat(g)
+        case "rideStar", "toyTrain":
+            let r = a as! Ride
+            n.isHidden = r.rect(clock, ride: r.rideTime) == nil
+            let star = a.kind == "rideStar"
+            n.position = CGPoint(x: b.center.x + (star ? 0 : 42), y: b.minY + (star ? -48 : -24) + (r.rideTime == nil ? CGFloat(sin(t * 3) * 3) : 0))
+        case "popper":
+            let p = a as! Popper, k = p.sinceFired < 0 ? 0.85 : (p.sinceFired < 0.3 ? 1.25 - p.sinceFired * 0.8 : 1)
+            n.position = CGPoint(x: b.center.x, y: b.center.y)
+            s.zRotation = CGFloat(p.angle); s.xScale = CGFloat(k); s.yScale = CGFloat(2 - k)
+        case "bell":
+            let r = (a as! Bell).rung
+            n.position = CGPoint(x: b.center.x, y: b.minY - 2)
+            if r && s.userData == nil { s.texture = EnemyArt.bell(rung: true); s.userData = ["rung": true] }
+        case "gate":
+            let g = a as! Gate
+            for i in 0..<g.total { (n.childNode(withName: "lamp\(i)") as? SKShapeNode)?.fillColor = i < g.total - g.waiting ? Palette.gold : Palette.navy }
+            n.position = CGPoint(x: b.center.x, y: b.minY)
+            if g.open && s.userData == nil { s.userData = ["open": true]; n.run(.group([.scaleY(to: 0.02, duration: 0.45), .fadeOut(withDuration: 0.5)])) }
         case "cocoa": n.position = CGPoint(x: b.center.x, y: b.minY + sin(t * 2.5) * 4)
         case "candyShot": n.position = CGPoint(x: b.center.x, y: b.center.y); s.zRotation = CGFloat(-t * 8)
         case "nutcracker":
@@ -126,6 +173,7 @@ enum ActorViews {
                 switch a.kind {
                 case "grumpyGift": s.texture = EnemyArt.grumpyGift(frame: frame)
                 case "hollyHedgehog": s.texture = EnemyArt.hollyHedgehog(frame: frame)
+                case "penguin": s.texture = EnemyArt.penguin(frame: frame)
                 case "jingleBat": s.texture = EnemyArt.jingleBat(frame: Int(t * 10) % 2)
                 default: break
                 }

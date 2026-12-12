@@ -9,7 +9,7 @@ public enum PomState: Equatable {
 }
 
 public enum PomEvent: Equatable {
-    case jumped, doubleJumped, landed, rolled, whipped, bounced, hurt, died, grabbedRope, releasedRope
+    case jumped, doubleJumped, landed, rolled, whipped, bounced, hurt, died, grabbedRope, releasedRope, loaded, fired
     case smashed(Int)
 }
 
@@ -35,6 +35,14 @@ public struct Pom {
     /// While positive, the rope Pom just left can't be caught again from the long "reaching" distance.
     var noReachTimer: Double = 0
     var pending: [PomEvent] = []
+    /// Index of the moving platform he is standing on (managed by Platforms).
+    public var platform: Int? = nil
+    /// Inside or just fired from a party-popper cannon.
+    public struct Flight: Equatable { public var wait: Double; var t: Double; let vel: Vec2 }
+    public internal(set) var flight: Flight? = nil
+    var popperTimer: Double = 0
+    var lastPopper = Vec2(x: -1, y: -1)
+    static let fuse = 0.35
 
     public init(at bottomCenter: Vec2) {
         body = Body(box: AABB(x: bottomCenter.x - Tuning.pomSize.w / 2, y: bottomCenter.y,
@@ -49,7 +57,7 @@ public struct Pom {
     /// Returns false while invulnerable or dead.
     @discardableResult
     public mutating func hurt() -> Bool {
-        guard invuln <= 0, state != .dead else { return false }
+        guard invuln <= 0, state != .dead, flight == nil else { return false }
         hearts -= 1
         invuln = Tuning.invuln
         pending.append(.hurt)
@@ -83,6 +91,38 @@ public struct Pom {
     public mutating func launch(_ v: Double) {
         body.vel.y = v; puffUsed = false; jumping = false; coyoteTimer = 0; bufferTimer = 0
         pending.append(.bounced)
+    }
+
+    /// Climb into a cannon. False if he only just left this one or is already sitting in one.
+    mutating func load(at c: Vec2, velocity: Vec2, time: Double) -> Bool {
+        if state == .dead || (popperTimer > 0 && c == lastPopper) || (flight?.wait ?? 0) > 0 { return false }
+        if isRolling { endRoll() }
+        state = .normal; platform = nil; lastPopper = c
+        body.box = AABB(x: c.x - Tuning.pomSize.w / 2, y: c.y - 35, w: Tuning.pomSize.w, h: Tuning.pomSize.h)
+        body.vel = .zero; body.onGround = false; coyoteTimer = 0; bufferTimer = 0
+        flight = Flight(wait: Pom.fuse, t: time, vel: velocity)
+        if abs(velocity.x) > 1 { facing = velocity.x > 0 ? 1 : -1 }
+        pending.append(.loaded)
+        return true
+    }
+
+    /// Straight-line cannon flight; ends on time, on hitting something, or when Jump is pressed.
+    mutating func stepFlight(_ f: Flight, _ input: InputState, dt: Double, map: inout TileMap, ev: inout [PomEvent]) {
+        var f = f
+        if f.wait > 0 {
+            f.wait -= dt; flight = f
+            if f.wait <= 0 { ev.append(.fired); popperTimer = 0.5 }
+            return
+        }
+        body.vel = f.vel
+        let r = Collision.move(&body, dt: dt, map: &map)
+        f.t -= dt
+        puffUsed = false; jumping = false
+        if f.t <= 0 || r.hitWall || r.hitCeiling || r.landed || input.jumpPressed || input.altJumpPressed {
+            flight = nil; bufferTimer = 0
+            if input.jumpPressed || input.altJumpPressed { body.vel.y = min(body.vel.y, 500) }
+            popperTimer = 0.3
+        } else { flight = f }
     }
 
     public func whipBox() -> AABB? {
@@ -122,6 +162,8 @@ public struct Pom {
         if dropTimer > 0 { dropTimer -= dt }
         if regrabTimer > 0 { regrabTimer -= dt }
         if noReachTimer > 0 { noReachTimer -= dt }
+        if popperTimer > 0 { popperTimer -= dt }
+        if let f = flight, state != .dead { stepFlight(f, rawInput, dt: dt, map: &map, ev: &ev); return ev }
         let reaching = rawInput.moveY > 0.5            // holding W/Up: stretch out for nearby ropes
         // Up next to a rope grabs it straight from the ground instead of jumping.
         var raw = rawInput
@@ -226,7 +268,10 @@ public struct Pom {
             gliding = true
         }
 
+        let drift = body.onGround ? (body.groundTile?.drift ?? 0) : 0      // conveyor belts
+        body.vel.x += drift
         let r = Collision.move(&body, dt: dt, map: &map, dropThrough: dropThrough, smash: sled)
+        if !r.hitWall { body.vel.x -= drift }
         for _ in r.smashed { ev.append(.smashed(1)) }
         if r.landed && !wasGround { ev.append(.landed) }
         if r.touchedSpikes { hurt() }

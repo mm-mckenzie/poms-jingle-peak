@@ -2,9 +2,12 @@ import Foundation
 
 /// Plays a level with Pom's real physics, checkpoint to checkpoint (always starting from a standstill, like a
 /// respawn), and reports how long the quickest route it found takes. Enemies are ignored; tiles, spikes,
-/// ropes, wind, powerups, marshmallows and crumbling steps are not.
+/// ropes, wind, powerups, marshmallows, crumbling steps, moving platforms, cannons, bells and gates are not.
 enum Pathfinder {
     struct Leg { let from: Double, to: Double; let seconds: Double?; let furthest: Double }
+    struct Ridden: Equatable { var index: Int; var t: Double }
+    /// The fixed furniture of a level.
+    struct Props { var winds: [Actor] = [], springs: [AABB] = [], poppers: [Popper] = [], platforms: [Platform] = [] }
     struct Report {
         var legs: [Leg] = []
         var missedOrnaments: [Int] = []
@@ -12,7 +15,7 @@ enum Pathfinder {
         var seconds: Double { legs.compactMap(\.seconds).reduce(0, +) }
     }
     struct Key: Hashable { let a: Int32, b: Int32, c: Int32, d: Int32 }
-    struct Node { var pom: Pom; var input: InputState; var pend: Pendulum?; var t: Double }
+    struct Node { var pom: Pom; var input: InputState; var pend: Pendulum?; var t: Double; var ride: Ridden? = nil }
 
     static func check(_ def: LevelDefinition, maxNodes: Int = 1_500_000) -> Report {
         ActorRegistry.registerDefaults()
@@ -22,24 +25,40 @@ enum Pathfinder {
         for s in data.sections {                       // the sled smashes through ice walls
             for c in Int(s.start[0])...Int(s.endX) { for r in 0..<map.height where map.tile(c, r) == .breakable && power(data, Double(c) * Tuning.tile) == .rocketSled { map.set(c, r, .empty) } }
         }
-        let winds = data.actors.filter { $0.type == "windZone" }.compactMap { ActorRegistry.make(kind: $0.type, at: $0.at, props: $0.props) }
-        let springs = data.actors.filter { $0.type == "marshmallow" }.compactMap { ActorRegistry.make(kind: $0.type, at: $0.at, props: $0.props)?.box }
+        var props = Props()
+        props.winds = data.actors.filter { $0.type == "windZone" }.compactMap { ActorRegistry.make(kind: $0.type, at: $0.at, props: $0.props) }
+        props.springs = data.actors.filter { $0.type == "marshmallow" }.compactMap { ActorRegistry.make(kind: $0.type, at: $0.at, props: $0.props)?.box }
+        let others = data.actors.compactMap { ActorRegistry.make(kind: $0.type, at: $0.at, props: $0.props) }
+        props.poppers = others.compactMap { $0 as? Popper }; props.platforms = others.compactMap { $0 as? Platform }
+        let gates = others.compactMap { $0 as? Gate }
+        let bells = data.actors.filter { $0.type == "bell" }
         let ropes = data.ropes.compactMap { Rope(spec: $0) }
 
-        var points = [data.start] + data.checkpoints.sorted { $0[0] < $1[0] }
-        points.append(data.goal)
+        struct Stop { let at: [Double]; let kind: String; var bell: Double? = nil }
+        let saves = [data.start] + data.checkpoints.sorted { $0[0] < $1[0] }
+        var points = saves.enumerated().map { Stop(at: $1, kind: $0 == 0 ? "start" : "checkpoint") } + [Stop(at: data.goal, kind: "goal")]
+        // Ring a gate's bells on the way from the last checkpoint before it.
+        for g in gates.sorted(by: { $0.col < $1.col }) {
+            let id = g.props["id"] ?? 0, i = points.firstIndex { $0.bell == nil && $0.at[0] > Double(g.col) } ?? points.count - 1
+            points.insert(contentsOf: bells.filter { ($0.props?["id"] ?? 0) == id }.map { Stop(at: $0.at, kind: "bell", bell: id) }, at: i)
+        }
+        let openMap = map
         var rep = Report()
         for i in 0..<(points.count - 1) {
-            let a = LevelSession.tileToPx(points[i]), kind = i == points.count - 2 ? "goal" : "checkpoint"
-            let target = ActorRegistry.make(kind: kind, at: points[i + 1], props: nil)!.box
-            let (secs, far) = leg(from: a, to: target, data: data, map: map, winds: winds, springs: springs, ropes: ropes, maxNodes: maxNodes)
-            rep.legs.append(Leg(from: points[i][0], to: points[i + 1][0], seconds: secs, furthest: far / Tuning.tile))
+            let a = LevelSession.tileToPx(points[i].at), target = ActorRegistry.make(kind: points[i + 1].kind, at: points[i + 1].at, props: nil)!.box
+            map = openMap
+            for g in gates {
+                let id = g.props["id"] ?? 0, left = points[(i + 1)...].contains { $0.bell == id }
+                if left || !bells.contains(where: { ($0.props?["id"] ?? 0) == id }) { g.setTiles(&map, .solid) }
+            }
+            let (secs, far) = leg(from: a, to: target, data: data, map: map, props: props, ropes: ropes, maxNodes: maxNodes)
+            rep.legs.append(Leg(from: points[i].at[0], to: points[i + 1].at[0], seconds: secs, furthest: far / Tuning.tile))
         }
         // Every Golden Ornament, from the checkpoint before it (or the one before that).
         for o in data.actors where o.type == "goldenOrnament" {
             let box = ActorRegistry.make(kind: o.type, at: o.at, props: o.props)!.box
-            let before = points.dropLast().filter { $0[0] <= o.at[0] + 1 }.suffix(2).reversed()
-            let got = before.contains { leg(from: LevelSession.tileToPx($0), to: box, data: data, map: map, winds: winds, springs: springs, ropes: ropes, maxNodes: maxNodes).0 != nil }
+            let before = saves.filter { $0[0] <= o.at[0] + 12 }.suffix(3).reversed()
+            let got = before.contains { leg(from: LevelSession.tileToPx($0), to: box, data: data, map: openMap, props: props, ropes: ropes, maxNodes: maxNodes).0 != nil }
             if !got { rep.missedOrnaments.append(Int(o.props?["index"] ?? 0)) }
         }
         return rep
@@ -60,8 +79,10 @@ enum Pathfinder {
         return [i(1), i(1, jump: true), i(1, roll: true), i(-1), i(-1, jump: true), i(0, jump: true), i(0), i(0, 1), i(0, -1), i(1, 1)]
     }()
 
-    static func leg(from: Vec2, to target: AABB, data: LevelData, map: TileMap, winds: [Actor], springs: [AABB], ropes: [Rope], maxNodes: Int) -> (Double?, Double) {
+    static func leg(from: Vec2, to target: AABB, data: LevelData, map: TileMap, props: Props, ropes: [Rope], maxNodes: Int) -> (Double?, Double) {
         var map = map, ropes = ropes
+        let winds = props.winds, springs = props.springs, plats = props.platforms
+        func close(_ p: Platform, _ x: Double) -> Bool { let r = p.home; let d = (p.props["dx"] ?? 0) * Tuning.tile; return x > min(r.minX, r.minX + d) - 900 && x < max(r.maxX, r.maxX + d) + 900 }
         let macro = 10                                 // frames each choice is held
         func h(_ p: Pom) -> Double {
             let dx = target.center.x - p.body.box.center.x
@@ -71,9 +92,14 @@ enum Pathfinder {
             let b = n.pom.body
             var st: Int32 = 0
             switch n.pom.state { case .normal: st = 0; case .rolling: st = 1; case .climbing(let r): st = Int32(10 + 2 * r); case .swinging(let r): st = Int32(11 + 2 * r); case .dead: st = 3 }
+            if let f = n.pom.flight { st = f.wait > 0 ? 4 + 1000 * Int32(1 + f.wait * 24) : 5 }
             let flags: Int32 = (n.input.jumpHeld ? 1 : 0) + (n.pom.puffUsed ? 2 : 0) + (b.onGround ? 4 : 0) + (n.input.rollHeld ? 8 : 0)
             let sw = n.pend.map { Int32(($0.angle * 8).rounded()) * 64 + Int32(($0.angVel * 3).rounded()) } ?? 0
-            return Key(a: Int32(b.box.x / 22), b: Int32((b.box.y + 1000) / 22), c: Int32(b.vel.x / 170) * 100 + Int32(b.vel.y / 220) + sw * 10_000, d: st * 16 + flags)
+            // Platforms run on the clock, so near them it matters when he is somewhere, not just where.
+            var when: Int32 = 0
+            if plats.contains(where: { $0.timed && close($0, b.box.x) }) { when = 1 + Int32(n.t.truncatingRemainder(dividingBy: Platform.cycle) * 4) }
+            if let r = n.ride { when += Int32(100 + r.index * 200) + Int32(r.t * 4) }
+            return Key(a: Int32(b.box.x / 22), b: Int32((b.box.y + 1000) / 22), c: Int32(b.vel.x / 170) * 100 + Int32(b.vel.y / 220) + sw * 10_000, d: (st * 16 + flags) &+ when &* 20_000)
         }
         let powers = (0...map.width).map { power(data, (Double($0) + 0.5) * Tuning.tile) }
 
@@ -84,7 +110,10 @@ enum Pathfinder {
         var far = from.x
         while let (_, idx) = heap.pop() {
             let n = nodes[idx]
+            let near = plats.indices.filter { close(plats[$0], n.pom.body.box.x) }
+            let aboard = n.pom.flight != nil
             for act in actions {
+                if aboard && act.moveY != 0 || aboard && act.rollHeld || aboard && act.jumpHeld && act.moveX != 0 { continue }   // in a cannon: just choose where to steer next, or bail out with Jump
                 switch n.pom.state {
                 case .climbing: if act.rollHeld { continue }
                 case .swinging: if act.rollHeld || act.moveY != 0 { continue }
@@ -99,8 +128,24 @@ enum Pathfinder {
                     m.pom.power = powers[col]
                     var lift = 0.0
                     if m.pom.power == .gustScarf || !winds.isEmpty { for w in winds where abs(w.box.center.x - m.pom.body.box.center.x) < 800 { lift += w.lift(for: m.pom.body.box) } }
+                    let feet = m.pom.body.box.minY, oldRide = m.ride
+                    if let r = m.ride { m.ride = r.t + Tuning.step >= plats[r.index].rideLength! ? nil : Ridden(index: r.index, t: r.t + Tuning.step) }
+                    let t0 = m.t, t1 = m.t + Tuning.step
+                    func was(_ i: Int) -> AABB? { plats[i].rect(t0, ride: oldRide?.index == i ? oldRide!.t : nil) }
+                    func isNow(_ i: Int) -> AABB? { plats[i].rect(t1, ride: m.ride?.index == i ? m.ride!.t : nil) }
+                    if let i = m.pom.platform { Platforms.carry(&m.pom, from: was(i), to: isNow(i), map: &map) }
+                    let standing = m.pom.platform
                     let bottom = m.pom.body.box.minY
                     _ = m.pom.step(e, dt: Tuning.step, map: &map, ropes: &ropes, windLift: lift)
+                    var held = false
+                    for i in near {
+                        guard let a = was(i), let b = isNow(i), Platforms.lands(m.pom, prevBottom: i == standing ? bottom : feet, from: i == standing ? b : a, to: b) else { continue }
+                        held = true; _ = Platforms.settle(&m.pom, on: i, at: b)
+                        if plats[i].rideLength != nil && m.ride?.index != i { m.ride = Ridden(index: i, t: 0) }
+                        break
+                    }
+                    if !held { m.pom.platform = nil }
+                    for c in props.poppers where c.box.intersects(m.pom.body.box) { _ = c.load(&m.pom) }
                     if case .swinging(let r) = m.pom.state { active = r }
                     for s in springs where m.pom.body.vel.y <= 0 && bottom >= s.maxY - 14 && s.intersects(m.pom.body.box) {
                         m.pom.launch(act.jumpHeld ? Tuning.marshmallowHoldVel : Tuning.marshmallowVel)

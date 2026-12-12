@@ -2,7 +2,7 @@ import AVFoundation
 
 enum SFXId: CaseIterable {
     case jump, doubleJump, land, roll, whip, bounce, hurt, die, peppermint, ornament, powerGet, powerLose
-    case checkpoint, smash, jingle, bossHit, bossDefeat, menuMove, menuSelect, shatter
+    case checkpoint, smash, jingle, bossHit, bossDefeat, menuMove, menuSelect, shatter, pop, bell
 }
 
 enum SFXBank {
@@ -60,6 +60,12 @@ enum SFXBank {
         case .shatter:
             b = buf(0.35)
             for i in 0..<4 { Synth.bell(into: &b, start: Int(Double(i) * 0.025 * sr), freq: 2600 + Double(i) * 520, amp: 0.1, decay: 0.12) }
+        case .pop:
+            b = buf(0.5); Synth.noiseBurst(into: &b, start: 0, dur: 0.18, amp: 0.8, lowpass: 0.3)
+            Synth.tone(into: &b, start: 0, dur: 0.2, f0: 220, f1: 900, wave: .triangle, amp: 0.4)
+            for i in 0..<4 { Synth.bell(into: &b, start: Int(Double(i) * 0.05 * sr), freq: 1500 + Double(i) * 380, amp: 0.07, decay: 0.2) }
+        case .bell:
+            b = buf(1.8); for (i, m) in [67.0, 72, 67].enumerated() { Synth.bell(into: &b, start: Int(Double(i) * 0.18 * sr), freq: Synth.midiHz(m), amp: 0.35, decay: 0.9) }
         case .jingle:
             b = buf(0.6)
             for i in 0..<5 { Synth.shaker(into: &b, start: Int(Double(i) * 0.09 * sr), amp: 0.35) }

@@ -26,6 +26,9 @@ final class LevelScene: GameScene {
     var t = 0.0
     var snowLevel = 0.0
     var shake = 0.0
+    /// Lantern-light overlay for caves; alpha follows how dark it should be.
+    var darkness: SKSpriteNode?
+    var trackNode = SKNode()
 
     init(router: SceneRouter, id: String, def: LevelDefinition) {
         levelId = id
@@ -57,6 +60,7 @@ final class LevelScene: GameScene {
         for c in session.def.data.checkpoints { avoid.insert(Int(c[0])) }
         avoid.insert(Int(session.def.data.goal[0])); avoid.insert(Int(session.def.data.start[0]))
         world.addChild(PropArt.decorate(map: session.map, theme: theme, avoid: avoid))
+        drawTracks()
         for r in session.ropes { let n = RopeNode(rope: r); world.addChild(n); ropeNodes.append(n) }
         effects.zPosition = 40; world.addChild(effects)
         pomNode.effectsLayer = effects; pomNode.zPosition = 30
@@ -134,6 +138,8 @@ final class LevelScene: GameScene {
             case .pom(.smashed): smashed.append(contentsOf: [])
             case .respawned:
                 for (id, n) in actorNodes where !session.actors.contains(where: { ObjectIdentifier($0) == id }) { n.removeFromParent(); actorNodes[id] = nil }
+            case .pom(.fired): shake = 0.12; confetti(at: session.pom.body.box.center)
+            case .gateOpened: shake = 0.2
             case .bossSlam: shake = 0.35
             case .bossHit: shake = 0.25
             case .healed: sparkleBurst(at: session.pom.body.box.center, color: Palette.candyRed)
@@ -156,18 +162,19 @@ final class LevelScene: GameScene {
 
     func syncVisuals(events: [PomEvent], dt: Double) {
         pomNode.sync(session.pom, events: events, dt: dt)
-        pomNode.isHidden = session.pom.state == .dead && session.deathTimer != nil && Int(t * 10) % 2 == 0
+        let loaded = (session.pom.flight?.wait ?? 0) > 0      // tucked inside a cannon
+        pomNode.isHidden = loaded || session.pom.state == .dead && session.deathTimer != nil && Int(t * 10) % 2 == 0
         let camX = cam.position.x
         for a in session.actors {
             let id = ObjectIdentifier(a)
             let n: SKNode
             if let existing = actorNodes[id] { n = existing } else { n = ActorViews.make(a); world.addChild(n); actorNodes[id] = n }
             // Nothing to animate (or draw) well outside the view.
-            let far = a.kind != "avalanche" && (CGFloat(a.box.maxX) < camX - 1100 || CGFloat(a.box.minX) > camX + 1100)
+            let far = a.kind != "avalanche" && a.kind != "slush" && (CGFloat(a.box.maxX) < camX - 1100 || CGFloat(a.box.minX) > camX + 1100)
             n.isPaused = far
             if far { n.isHidden = true; continue }
             n.isHidden = false
-            ActorViews.sync(n, a, t: t)
+            ActorViews.sync(n, a, t: t, clock: session.time)
         }
         for (i, r) in session.ropes.enumerated() {
             let far = abs(CGFloat(r.anchor.x) - camX) > 1300
@@ -187,8 +194,49 @@ final class LevelScene: GameScene {
         var target = session.def.data.snow
         if let s = session.activeSection, let sn = session.def.data.sections[s].snow { target = sn }
         if abs(target - snowLevel) > 0.01 { snowLevel += (target - snowLevel) * min(1, dt * 1.5); Snow.setIntensity(snow, snowLevel) }
+        syncDarkness(dt: dt)
         hud.sync(session)
         if let d = session.actors.first(where: { $0 is OldDrift }) as? OldDrift { hud.syncBoss(d) }
+    }
+
+    /// Cables behind gondolas and dotted trails for stars and trains, so their routes can be read ahead of time.
+    func drawTracks() {
+        trackNode.zPosition = 1; world.addChild(trackNode)
+        for p in session.platforms where !(p is Twinkle) {
+            let path = CGMutablePath(), n = 48
+            let lift: CGFloat = p is Gondola ? 111 : (p.kind == "toyTrain" ? -22 : -10)
+            for k in 0...n {
+                let h = p.trackPoint(Double(k) / Double(n)), q = CGPoint(x: CGFloat(h.x), y: CGFloat(h.y) + lift)
+                if k == 0 { path.move(to: q) } else { path.addLine(to: q) }
+            }
+            let dotted = p.kind == "rideStar"
+            let line = SKShapeNode(path: dotted ? path.copy(dashingWithPhase: 0, lengths: [3, 22]) : path)
+            line.strokeColor = dotted ? Palette.gold.withAlphaComponent(0.7) : Palette.outline.withAlphaComponent(0.75)
+            line.lineWidth = dotted ? 7 : 5; line.lineCap = .round
+            trackNode.addChild(line)
+        }
+    }
+
+    func syncDarkness(dt: Double) {
+        guard !session.def.data.dark.isEmpty else { return }
+        let x = session.pom.body.box.center.x / Tuning.tile
+        let want: CGFloat = session.def.data.dark.contains { x >= $0[0] && x < $0[1] } ? 0.93 : 0
+        if darkness == nil {
+            let d = SKSpriteNode(texture: UIArt.lantern(), size: CGSize(width: 3000, height: 3000)); d.zPosition = 60; d.alpha = want; world.addChild(d); darkness = d
+        }
+        guard let d = darkness else { return }
+        d.alpha += (want - d.alpha) * CGFloat(min(1, dt * 3)); d.isHidden = d.alpha < 0.01
+        let c = session.pom.body.box.center
+        d.position = CGPoint(x: c.x, y: c.y + 20); d.setScale(1 + 0.015 * CGFloat(sin(t * 9)))
+    }
+
+    func confetti(at p: Vec2) {
+        for i in 0..<14 {
+            let s = SKSpriteNode(color: [Palette.candyRed, Palette.gold, Palette.mint, Palette.ice][i % 4], size: CGSize(width: 12, height: 8))
+            s.position = CGPoint(x: p.x, y: p.y); s.zPosition = 45; effects.addChild(s)
+            let a = CGFloat.random(in: 0...(2 * .pi)), r = CGFloat.random(in: 50...120)
+            s.run(.sequence([.group([.moveBy(x: cos(a) * r, y: sin(a) * r - 30, duration: 0.6), .rotate(byAngle: 8, duration: 0.6), .fadeOut(withDuration: 0.6)]), .removeFromParent()]))
+        }
     }
 
     func sparkleBurst(at p: Vec2, color: SKColor) {

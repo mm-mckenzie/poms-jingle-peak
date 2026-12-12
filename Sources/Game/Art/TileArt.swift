@@ -186,8 +186,26 @@ struct TilePainter {
                     ctx.line(CGPoint(x: x0 + 7, y: rect.minY + 8), CGPoint(x: x0 + 9, y: rect.minY + h - 10), color: .white, width: 2)
                 }
             }
+        case .beltRight, .beltLeft:
+            drawBelt(ctx, rect, c, r, tile, pass: pass, solidAt)
         case .empty:
             break
+        }
+    }
+
+    /// Toy-factory conveyor: dark rubber with chevrons pointing the way it runs.
+    private func drawBelt(_ ctx: CGContext, _ rect: CGRect, _ c: Int, _ r: Int, _ tile: Tile, pass: Int, _ solidAt: (Int, Int) -> Bool) {
+        if pass == 0 {
+            ctx.setFillColor(theme.ground.cgColor); ctx.fill(rect)
+            ctx.setFillColor(SKColor(hex: 0x3A3550).cgColor); ctx.fill(CGRect(x: rect.minX, y: rect.maxY - 34, width: rect.width, height: 34))
+            for i in 0..<2 {
+                let x = rect.minX + 18 + CGFloat(i) * 32, d: CGFloat = tile == .beltRight ? 8 : -8
+                ctx.move(to: CGPoint(x: x - d / 2, y: rect.maxY - 7)); ctx.addLine(to: CGPoint(x: x + d, y: rect.maxY - 17)); ctx.addLine(to: CGPoint(x: x - d / 2, y: rect.maxY - 27))
+                ctx.setStrokeColor(Palette.gold.cgColor); ctx.setLineWidth(5); ctx.strokePath()
+            }
+        } else {
+            outlineEdges(ctx, rect, c, r, solidAt, color: Palette.outline.cgColor)
+            ctx.line(CGPoint(x: rect.minX, y: rect.maxY - 34), CGPoint(x: rect.maxX, y: rect.maxY - 34), color: Palette.outline, width: 4)
         }
     }
 

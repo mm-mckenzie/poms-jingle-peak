@@ -73,6 +73,8 @@ final class AudioSystem {
             case .hurt: play(.hurt)
             case .died: play(.die)
             case .smashed: play(.smash)
+            case .loaded: play(.land)
+            case .fired: play(.pop)
             default: break
             }
         case .collected: play(.peppermint)
@@ -87,6 +89,8 @@ final class AudioSystem {
         case .shatter: play(.shatter)
         case .bossSlam: play(.smash)
         case .healed: play(.ornament)
+        case .bell: play(.bell)
+        case .gateOpened: play(.powerGet)
         default: break
         }
     }

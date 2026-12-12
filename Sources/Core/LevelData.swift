@@ -35,9 +35,11 @@ public struct LevelData: Codable {
     public var ropes: [RopeSpec]
     public var sections: [Section]
     public var boss: Bool
+    /// Column ranges where the lights are out and Pom carries a lantern.
+    public var dark: [[Double]]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, theme, music, snow, start, goal, checkpoints, actors, ropes, sections, boss
+        case id, name, theme, music, snow, start, goal, checkpoints, actors, ropes, sections, boss, dark
     }
 
     public init(from decoder: Decoder) throws {
@@ -54,6 +56,7 @@ public struct LevelData: Codable {
         ropes = try c.decodeIfPresent([RopeSpec].self, forKey: .ropes) ?? []
         sections = try c.decodeIfPresent([Section].self, forKey: .sections) ?? []
         boss = try c.decodeIfPresent(Bool.self, forKey: .boss) ?? false
+        dark = try c.decodeIfPresent([[Double]].self, forKey: .dark) ?? []
     }
 }
 

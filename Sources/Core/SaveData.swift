@@ -18,12 +18,14 @@ public struct SaveData: Codable, Equatable {
         public var music = 0.7
         public var sfx = 0.9
         public var fullscreen = false
+        public var autoUpdate = true
         public init() {}
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             music = try c.decodeIfPresent(Double.self, forKey: .music) ?? 0.7
             sfx = try c.decodeIfPresent(Double.self, forKey: .sfx) ?? 0.9
             fullscreen = try c.decodeIfPresent(Bool.self, forKey: .fullscreen) ?? false
+            autoUpdate = try c.decodeIfPresent(Bool.self, forKey: .autoUpdate) ?? true
         }
     }
     public var version = SaveData.currentVersion

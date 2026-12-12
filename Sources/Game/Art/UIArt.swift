@@ -51,6 +51,17 @@ enum UIArt {
         }
     }
 
+    /// A dark sheet with a soft round hole in the middle.
+    static func lantern() -> SKTexture {
+        TextureCache.shared.texture("fx.lantern", size: CGSize(width: 1000, height: 1000)) { c in
+            let dark = SKColor(hex: 0x0B0820)
+            let cs = CGColorSpaceCreateDeviceRGB()
+            let cols = [dark.withAlphaComponent(0).cgColor, dark.withAlphaComponent(0.15).cgColor, dark.withAlphaComponent(0.8).cgColor, dark.cgColor] as CFArray
+            let g = CGGradient(colorsSpace: cs, colors: cols, locations: [0, 0.45, 0.8, 1])!
+            c.drawRadialGradient(g, startCenter: CGPoint(x: 500, y: 500), startRadius: 0, endCenter: CGPoint(x: 500, y: 500), endRadius: 135, options: .drawsAfterEndLocation)
+        }
+    }
+
     static func caneMarker() -> SKSpriteNode {
         let s = PropArt.candyCane(); s.setScale(0.5); s.zRotation = -.pi / 2; s.anchorPoint = CGPoint(x: 0.5, y: 0.5)
         return s

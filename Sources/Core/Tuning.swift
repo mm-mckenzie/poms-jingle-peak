@@ -41,5 +41,6 @@ public enum Tuning {
     public static let sledSpeed = 900.0
     public static let sledAccel = 6000.0
     public static let avalancheSpeed = 820.0
+    public static let beltSpeed = 230.0
     public static let maxSubstepMove = 16.0
 }
