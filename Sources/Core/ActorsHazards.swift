@@ -54,7 +54,7 @@ final class FallingIcicle: Actor {
         // Hangs from the ceiling: `at` row is the tile it hangs below.
         box.y = at.y - box.h
         hangY = box.y
-        if props["boss"] != nil { phase = .shaking(0.6) }
+        if props["boss"] != nil { phase = .shaking(props["delay"] ?? 0.6) }
     }
     override var harmful: Bool { true }
     override var stompable: Bool { false }

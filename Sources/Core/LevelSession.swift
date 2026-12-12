@@ -126,7 +126,8 @@ public final class LevelSession: ActorWorld {
         let prevBottom = pom.body.box.minY
         for e in pom.step(input, dt: dt, map: &map, ropes: &ropes, windLift: lift) { emit(.pom(e)) }
 
-        for a in actors where a.alive { a.update(dt: dt, world: self) }
+        let px = pom.body.box.center.x, wake = Tuning.wakeTiles * Tuning.tile
+        for a in actors where a.alive && (!a.isEnemy || isBoss || abs(a.box.center.x - px) < wake) { a.update(dt: dt, world: self) }
         Interactions.resolve(world: self, actors: actors, prevPomBottom: prevBottom)
         if !pendingSpawns.isEmpty { actors += pendingSpawns; pendingSpawns.removeAll() }
         for e in pom.drainPending() { emit(.pom(e)) }

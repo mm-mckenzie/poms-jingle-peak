@@ -31,6 +31,9 @@ enum Songs {
         "village": Spec(key: 60, chords: [(0, false), (9, true), (5, false), (7, false), (0, false), (4, true), (5, false), (7, false)], bpm: 132, seed: 37, sleigh: true, drums: true, density: 2),
         "caverns": Spec(key: 57, chords: [(0, true), (8, false), (3, false), (10, false), (0, true), (5, true), (8, false), (7, false)], bpm: 96, seed: 41, sleigh: false, drums: false, density: 0),
         "ridge":   Spec(key: 62, chords: [(0, false), (9, true), (7, false), (9, false), (0, false), (4, true), (7, false), (9, false)], bpm: 140, seed: 53, sleigh: true, drums: true, density: 2),
+        "woods":    Spec(key: 67, chords: [(0, false), (5, false), (9, true), (7, false), (0, false), (2, true), (5, false), (7, false)], bpm: 120, seed: 89, sleigh: true, drums: true, density: 1),
+        "toyworks": Spec(key: 62, chords: [(0, true), (5, true), (10, false), (3, false), (8, false), (5, true), (7, false), (0, true)], bpm: 126, seed: 97, sleigh: false, drums: true, density: 2),
+        "summit":   Spec(key: 64, chords: [(0, false), (7, false), (9, true), (4, true), (5, false), (0, false), (5, false), (7, false)], bpm: 148, seed: 103, sleigh: true, drums: true, density: 2),
         "boss":    Spec(key: 64, chords: [(0, true), (8, false), (10, false), (7, false), (0, true), (8, false), (5, true), (7, false)], bpm: 152, seed: 67, sleigh: true, drums: true, density: 2),
         "ending":  Spec(key: 60, chords: [(0, false), (5, false), (7, false), (0, false), (9, true), (5, false), (7, false), (0, false)], bpm: 100, seed: 79, sleigh: true, drums: false, density: 1),
     ]

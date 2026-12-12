@@ -272,4 +272,70 @@ enum EnemyArt {
             c.fill(CGRect(x: 4, y: 2, width: 4, height: 56))
         }
     }
+
+    static func marshmallow() -> SKTexture {
+        tc.texture("pk.marsh", size: CGSize(width: 96, height: 60)) { c in
+            c.roundRect(CGRect(x: 6, y: 4, width: 84, height: 46), 20, fill: SKColor(hex: 0xFFE3EC))
+            c.ellipse(CGRect(x: 12, y: 32, width: 72, height: 20), fill: .white, width: 3)
+            c.circle(CGPoint(x: 38, y: 20), 3.5, fill: Palette.outline, width: 0); c.circle(CGPoint(x: 58, y: 20), 3.5, fill: Palette.outline, width: 0)
+            let m = CGMutablePath(); m.move(to: CGPoint(x: 43, y: 16)); m.addQuadCurve(to: CGPoint(x: 53, y: 16), control: CGPoint(x: 48, y: 10))
+            c.addPath(m); c.setStrokeColor(Palette.outline.cgColor); c.setLineWidth(3); c.strokePath()
+            c.setFillColor(SKColor(hex: 0xFF9DB8, alpha: 0.8).cgColor); c.fillEllipse(in: CGRect(x: 24, y: 11, width: 11, height: 7)); c.fillEllipse(in: CGRect(x: 61, y: 11, width: 11, height: 7))
+        }
+    }
+    static func cocoa() -> SKTexture {
+        tc.texture("pk.cocoa", size: CGSize(width: 64, height: 68)) { c in
+            c.glow(CGPoint(x: 30, y: 32), 32, color: Palette.candyRed, alpha: 0.5)
+            c.ellipse(CGRect(x: 40, y: 14, width: 20, height: 24), fill: .clear, width: 5)
+            c.roundRect(CGRect(x: 12, y: 6, width: 36, height: 38), 8, fill: Palette.candyRed)
+            c.ellipse(CGRect(x: 12, y: 36, width: 36, height: 14), fill: Palette.cake, width: 3)
+            c.circle(CGPoint(x: 24, y: 45), 6, fill: .white, width: 2); c.circle(CGPoint(x: 35, y: 45), 6, fill: .white, width: 2)
+            let h = CGMutablePath()
+            h.move(to: CGPoint(x: 30, y: 13)); h.addCurve(to: CGPoint(x: 30, y: 28), control1: CGPoint(x: 14, y: 22), control2: CGPoint(x: 22, y: 34))
+            h.addCurve(to: CGPoint(x: 30, y: 13), control1: CGPoint(x: 38, y: 34), control2: CGPoint(x: 46, y: 22))
+            c.addPath(h); c.setFillColor(Palette.scarfWhite.cgColor); c.fillPath()
+        }
+    }
+    /// Wooden toy soldier with a candy launcher arm.
+    static func nutcracker(windUp: Bool) -> SKTexture {
+        tc.texture("en.nut\(windUp)", size: CGSize(width: 84, height: 108)) { c in
+            for x in [28.0, 46] { c.roundRect(CGRect(x: x, y: 3, width: 14, height: 24), 3, fill: Palette.coal, width: 3) }
+            c.roundRect(CGRect(x: 22, y: 22, width: 42, height: 36), 6, fill: SKColor(hex: 0x3F62C9))
+            c.line(CGPoint(x: 43, y: 24), CGPoint(x: 43, y: 54), color: Palette.gold, width: 4)
+            for y in [30.0, 40, 50] { c.circle(CGPoint(x: 43, y: y), 3, fill: Palette.gold, width: 1.5) }
+            let arm = windUp ? CGPoint(x: 72, y: 80) : CGPoint(x: 76, y: 38)
+            c.line(CGPoint(x: 62, y: 48), arm, color: Palette.outline, width: 14); c.line(CGPoint(x: 62, y: 48), arm, color: SKColor(hex: 0x3F62C9), width: 8)
+            c.circle(arm, 7, fill: windUp ? Palette.candyRed : SKColor(hex: 0xF0C9A0), width: 3)
+            c.roundRect(CGRect(x: 24, y: 54, width: 38, height: 28), 6, fill: SKColor(hex: 0xF0C9A0))
+            c.roundRect(CGRect(x: 32, y: 54, width: 24, height: windUp ? 5 : 11), 2, fill: .white, width: 2.5)   // the jaw
+            angryEyes(c, 44, 72, spacing: 18)
+            c.roundRect(CGRect(x: 26, y: 80, width: 34, height: 22), 5, fill: Palette.candyRed)
+            c.line(CGPoint(x: 28, y: 84), CGPoint(x: 58, y: 84), color: Palette.gold, width: 4)
+        }
+    }
+    static func candyShot() -> SKTexture {
+        tc.texture("en.candy", size: CGSize(width: 36, height: 36)) { c in
+            c.circle(CGPoint(x: 18, y: 18), 14, fill: Palette.mint)
+            c.setStrokeColor(SKColor.white.cgColor); c.setLineWidth(4)
+            c.addArc(center: CGPoint(x: 18, y: 18), radius: 7, startAngle: 0, endAngle: 4.4, clockwise: false); c.strokePath()
+        }
+    }
+    static func crumble() -> SKTexture {
+        tc.texture("pk.crumble", size: CGSize(width: 70, height: 34)) { c in
+            c.roundRect(CGRect(x: 4, y: 6, width: 62, height: 24), 8, fill: Palette.gingerbread)
+            c.setStrokeColor(Palette.icing.cgColor); c.setLineWidth(3.5)
+            c.move(to: CGPoint(x: 10, y: 24)); for k in 0..<5 { c.addLine(to: CGPoint(x: 16 + CGFloat(k) * 11, y: k % 2 == 0 ? 18 : 25)) }; c.strokePath()
+            c.line(CGPoint(x: 30, y: 8), CGPoint(x: 36, y: 16), color: Palette.outline.withAlphaComponent(0.6), width: 2.5)
+            c.line(CGPoint(x: 48, y: 28), CGPoint(x: 44, y: 18), color: Palette.outline.withAlphaComponent(0.6), width: 2.5)
+        }
+    }
+    static func dizzyStars() -> SKTexture {
+        tc.texture("fx.dizzy", size: CGSize(width: 150, height: 50)) { c in
+            for (x, y) in [(24.0, 18.0), (75, 32), (126, 18)] {
+                var pts: [CGPoint] = []
+                for i in 0..<10 { let a = CGFloat(i) * .pi / 5 + .pi / 2, r: CGFloat = i % 2 == 0 ? 15 : 6.5; pts.append(CGPoint(x: CGFloat(x) + cos(a) * r, y: CGFloat(y) + sin(a) * r)) }
+                c.poly(pts, fill: Palette.gold, width: 2.5)
+            }
+        }
+    }
 }

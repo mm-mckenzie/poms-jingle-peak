@@ -12,6 +12,8 @@ public enum SessionEvent: Equatable {
     case levelComplete
     case bossHit(Int)
     case bossDefeated
+    case bossSlam
+    case healed
     case respawned
     case shatter
 }
@@ -122,6 +124,11 @@ public enum ActorRegistry {
         register("fallingIcicle", FallingIcicle.self)
         register("giantSnowball", GiantSnowball.self)
         register("oldDrift", OldDrift.self)
+        register("marshmallow", Marshmallow.self)
+        register("cocoa", Cocoa.self)
+        register("nutcracker", Nutcracker.self)
+        register("candyShot", CandyShot.self)
+        register("crumble", CrumbleStep.self)
     }
 
     public static var registeredKinds: Set<String> { Set(types.keys) }

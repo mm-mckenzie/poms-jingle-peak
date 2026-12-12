@@ -18,6 +18,18 @@ struct Theme {
             return Theme(id: id, skyTop: SKColor(hex: 0x0E1838), skyBottom: SKColor(hex: 0x3D4C8F),
                          ground: SKColor(hex: 0x6F7FA8), groundDark: SKColor(hex: 0x4E5C82), groundDetail: SKColor(hex: 0x8D9CC2),
                          far: SKColor(hex: 0x27345F), mid: SKColor(hex: 0x1E4A45), near: SKColor(hex: 0xBFD3EE), glow: Palette.windowGlow)
+        case "woods":
+            return Theme(id: id, skyTop: SKColor(hex: 0x10243F), skyBottom: SKColor(hex: 0x3A6E7C),
+                         ground: SKColor(hex: 0x4C8A78), groundDark: SKColor(hex: 0x2F6657), groundDetail: SKColor(hex: 0x74B39B),
+                         far: SKColor(hex: 0x1F4457), mid: SKColor(hex: 0x1B5147), near: SKColor(hex: 0xC8EBE2), glow: Palette.mint)
+        case "toyworks":
+            return Theme(id: id, skyTop: SKColor(hex: 0x2A1230), skyBottom: SKColor(hex: 0x8A3F45),
+                         ground: SKColor(hex: 0xB5493F), groundDark: SKColor(hex: 0x86302E), groundDetail: Palette.gold,
+                         far: SKColor(hex: 0x4A2145), mid: SKColor(hex: 0x6B3150), near: SKColor(hex: 0x3B1B38), glow: Palette.windowGlow)
+        case "summit":
+            return Theme(id: id, skyTop: SKColor(hex: 0x081026), skyBottom: SKColor(hex: 0x2B5C8A),
+                         ground: SKColor(hex: 0x8296C4), groundDark: SKColor(hex: 0x5A6C9C), groundDetail: SKColor(hex: 0xA9BCE4),
+                         far: SKColor(hex: 0x1C2F5C), mid: SKColor(hex: 0x1C4560), near: SKColor(hex: 0xD6E6FA), glow: Palette.ice)
         case "treetop":
             return Theme(id: id, skyTop: SKColor(hex: 0x070B22), skyBottom: SKColor(hex: 0x1B2A5C),
                          ground: SKColor(hex: 0x2F7D4F), groundDark: SKColor(hex: 0x1D5A37), groundDetail: Palette.gold,

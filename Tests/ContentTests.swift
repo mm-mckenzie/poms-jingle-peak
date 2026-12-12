@@ -21,85 +21,114 @@ func runContentTests() {
             }
             let endX = d.boss ? Double(def.map.width) : d.goal[0]
             let xs = ([d.start[0]] + d.checkpoints.map { $0[0] } + [endX]).sorted()
-            for (a, b) in zip(xs, xs.dropFirst()) { expect(b - a <= 60, "\(id): checkpoint gap \(a)→\(b) > 60 columns") }
+            // Sled columns fly by at nearly twice running speed, so they count for half.
+            let sleds = d.sections.filter { s in d.actors.contains { $0.type == "powerupGift" && ($0.props?["power"] ?? 0) >= 1 && $0.at[0] >= s.start[0] - 2 && $0.at[0] < s.endX } }
+            for (a, b) in zip(xs, xs.dropFirst()) {
+                let fast = sleds.reduce(0.0) { $0 + max(0, min(b, $1.endX) - max(a, $1.start[0])) }
+                expect(b - a - fast / 2 <= 60, "\(id): checkpoint gap \(a)→\(b) too long")
+            }
             let orn = d.actors.filter { $0.type == "goldenOrnament" }.compactMap { $0.props?["index"] }.sorted()
             expect(orn == [0, 1, 2], "\(id): ornaments indexed 0,1,2 (got \(orn))")
             expect(def.map.height >= (d.boss ? 12 : 14) && def.map.height <= 40, "\(id): height \(def.map.height)")
         }
     }
 
-    for id in ["w1-1", "w1-2", "w1-3", "w1-4"] {
-        test("testW\(id.dropFirst())Reachable") {
-            let manifest = try LevelLoader.manifest(dir: dir)
-            guard manifest.levelOrder.contains(id) else { return }  // authored in a later task
+    let worldOne = ["w1-1", "w1-2", "w1-5", "w1-3", "w1-6", "w1-7", "w1-4"]
+
+    /// Real physics from checkpoint to checkpoint: every stretch can be crossed, every ornament reached, and
+    /// the quickest possible run is long enough that a person needs roughly 4–5 minutes.
+    for id in worldOne where id != "w1-4" {
+        test("testPlayable_\(id)") {
             let def = try LevelLoader.load(id: id, dir: dir)
-            let r = Reachability.check(def)
-            if !def.data.boss { expect(r.goalReachable, "\(id) goal unreachable") }
-            expect(r.unreachableOrnaments.isEmpty, "\(id) ornaments unreachable: \(r.unreachableOrnaments)")
-            expect(r.unreachablePeppermintCount * 10 <= r.totalPeppermints, "\(id) too many unreachable peppermints \(r.unreachablePeppermintCount)/\(r.totalPeppermints)")
+            let p = Pathfinder.check(def)
+            for l in p.legs where l.seconds == nil { expect(false, "\(id) blocked between columns \(l.from) and \(l.to), furthest \(l.furthest)") }
+            expect(p.missedOrnaments.isEmpty, "\(id) ornaments out of reach: \(p.missedOrnaments)")
+            expect(p.seconds >= 95 && p.seconds <= 125, "\(id) quickest run \(p.seconds)s")
+            let r = Reachability.check(def, checkpointsReachable: true)
+            expect(r.unreachablePeppermintCount * 10 <= r.totalPeppermints, "\(id) unreachable peppermints \(r.unreachablePeppermintCount)/\(r.totalPeppermints)")
         }
     }
+    test("testPathfinderRejectsImpossibleJump") {
+        func level(_ gap: Int) -> LevelDefinition {
+            let w = 30 + gap, floor = String(repeating: "#", count: 15) + String(repeating: ".", count: gap) + String(repeating: "#", count: 15)
+            let rows = Array(repeating: String(repeating: ".", count: w), count: 10) + [floor]
+            return makeDef(rows, #"{"id":"x","name":"X","theme":"village","music":"village","start":[3,1],"goal":[\#(w - 4),1]}"#)
+        }
+        expect(Pathfinder.check(level(5), maxNodes: 60_000).complete, "a 5-tile gap is fine")
+        expect(!Pathfinder.check(level(13), maxNodes: 60_000).complete, "a 13-tile gap is not")
+    }
 
-    /// A simple bot (hold right, jump a tile before any pit or step) must survive the level-2 avalanche chase.
     test("testW1_4LoadsWithBoss") {
         let manifest = try LevelLoader.manifest(dir: dir)
-        expect(manifest.levelOrder == ["w1-1", "w1-2", "w1-3", "w1-4"], "all four levels listed in order")
+        expect(manifest.levelOrder == worldOne, "all seven levels listed in order")
         let def = try LevelLoader.load(id: "w1-4", dir: dir)
         expect(def.data.boss, "w1-4 is a boss level")
         expect(def.data.actors.filter { $0.type == "oldDrift" }.count == 1, "exactly one Old Drift")
         expect(def.data.checkpoints.isEmpty, "no checkpoints: dying restarts the fight")
         expect(def.map.width == 20 && def.map.height == 12, "one-screen arena (got \(def.map.width)x\(def.map.height))")
     }
-    /// A simple bot (dodge icicles, whip incoming snowballs) must be able to beat Old Drift in the real arena.
+    /// A simple bot must beat Old Drift in the real arena, and the fight must not drag on.
     test("testW1_4BossBeatable") {
         let def = try LevelLoader.load(id: "w1-4", dir: dir)
         let s = LevelSession(def: def)
-        var prev = InputState(), defeated = false, hits = 0, deaths = 0, whipCool = 0.0
-        let midX = Double(def.map.width) * Tuning.tile / 2
-        for _ in 0..<Int(90 / Tuning.step) {
+        var prev = InputState(), hitTimes: [Double] = [], defeatedAt: Double?, deaths = 0, whipCool = 0.0
+        let W = def.map.pixelWidth
+        guard let drift = s.actors.first(where: { $0 is OldDrift }) as? OldDrift else { expect(false, "no boss"); return }
+        for _ in 0..<Int(150 / Tuning.step) {
             var inp = InputState()
             let px = s.pom.body.box.center.x
             let icicles = s.actors.filter { $0.alive && $0.kind == "fallingIcicle" }
             let balls = s.actors.compactMap { $0 as? GiantSnowball }.filter { $0.alive && !$0.returning }
-            if let ic = icicles.min(by: { abs($0.box.center.x - px) < abs($1.box.center.x - px) }), abs(ic.box.center.x - px) < 90 {
-                var dir: Double = ic.box.center.x > px ? -1 : 1
-                if px < 2.5 * Tuning.tile { dir = 1 }; if px > Double(def.map.width - 3) * Tuning.tile { dir = -1 }
-                inp.moveX = dir
-            } else if let b = balls.min(by: { abs($0.box.center.x - px) < abs($1.box.center.x - px) }) {
-                let dx = b.box.center.x - px
-                if abs(dx) < 300 {
-                    if (dx > 0) != (s.pom.facing > 0) { inp.moveX = dx > 0 ? 0.3 : -0.3 }
-                    else if abs(dx) - b.box.w / 2 - s.pom.body.box.w / 2 < 50, whipCool <= 0 { inp.whipHeld = true; whipCool = 0.4 }
-                }
-            } else if abs(px - midX) > Tuning.tile {
-                inp.moveX = px < midX ? 0.6 : -0.6
+            func gap(_ a: Actor) -> Double { abs(a.box.center.x - px) - a.box.w / 2 - s.pom.body.box.w / 2 }
+            func face(_ a: Actor) -> Bool {
+                let d = a.box.center.x > px ? 1.0 : -1.0
+                if d != s.pom.facing { inp.moveX = 0.3 * d; return false }
+                return true
             }
+            if drift.isDizzy {
+                if gap(drift) > 45 { inp.moveX = drift.box.center.x > px ? 1 : -1 }
+                else if face(drift), whipCool <= 0 { inp.whipHeld = true; whipCool = 0.4 }
+            } else if let b = balls.min(by: { gap($0) < gap($1) }), gap(b) < 230 {
+                if face(b), gap(b) < 55, whipCool <= 0 { inp.whipHeld = true; whipCool = 0.4 }
+            } else if case .swooping = drift.phase {
+                inp.moveX = drift.target.x > W / 2 ? -1 : 1
+            } else if let ic = icicles.min(by: { gap($0) < gap($1) }), gap(ic) < 40 {
+                inp.moveX = px < 160 ? 1 : (px > W - 160 ? -1 : (ic.box.center.x > px ? -1 : 1))
+            } else if abs(px - W / 2) > 300 { inp.moveX = px < W / 2 ? 0.6 : -0.6 }
             whipCool -= Tuning.step
             let e = inp.withEdges(previous: prev); prev = inp
             s.step(e, dt: Tuning.step)
             for ev in s.events {
-                if case .bossHit = ev { hits += 1 }
-                if case .bossDefeated = ev { defeated = true }
+                if case .bossHit = ev { hitTimes.append(s.time) }
+                if case .bossDefeated = ev { defeatedAt = s.time }
                 if case .pom(.died) = ev { deaths += 1 }
             }
             if s.completed { break }
         }
-        expect(hits >= 3 && defeated, "bot landed \(hits) hits, defeated: \(defeated), deaths: \(deaths)")
-        expect(s.completed, "boss level completes after the defeat")
+        let times = hitTimes.map { String(format: "%.1f", $0) }.joined(separator: ", ")
+        expect(defeatedAt != nil && s.completed, "hits at \(times), deaths \(deaths)")
+        expect((defeatedAt ?? 999) < 60, "the fight drags on: hits at \(times)")
+        if _filter != nil { print("  boss hits at \(times)s, deaths \(deaths)") }
     }
 
-    test("testW1_2SledChaseSurvivable") { try sledBot("w1-2", from: [99, 13]) }
-    test("testW1_3SledDashSurvivable") { try sledBot("w1-3", from: [131, 16], activate: true) }
+    /// A simple bot (hold right, jump before any pit or step) must survive every Rocket Sled dash, avalanches included.
+    for id in worldOne {
+        test("testSledDashes_\(id)") {
+            let def = try LevelLoader.load(id: id, dir: dir)
+            for g in def.data.actors where g.type == "powerupGift" && (g.props?["power"] ?? 0) >= 1 {
+                guard let sec = def.data.sections.first(where: { g.at[0] >= $0.start[0] - 2 && g.at[0] < $0.endX }) else { expect(false, "\(id): sled gift outside a section"); continue }
+                try sledBot(id, from: [g.at[0] - 3, g.at[1]], section: sec)
+            }
+        }
+    }
 
-    func sledBot(_ id: String, from: [Double], activate: Bool = false) throws {
-        let manifest = try LevelLoader.manifest(dir: dir)
-        guard manifest.levelOrder.contains(id) else { return }
+    func sledBot(_ id: String, from: [Double], section: LevelData.Section) throws {
         let def = try LevelLoader.load(id: id, dir: dir)
         let s = LevelSession(def: def)
         let startPx = LevelSession.tileToPx(from)
         s.pom = Pom(at: startPx); s.lastCheckpoint = startPx
-        if activate { s.grantPower(def.data.sections[0].power) }
-        let endX = def.data.sections[0].endX * Tuning.tile
+        if section.power == .gustScarf { s.grantPower(.gustScarf) }      // mid-section switch from scarf to sled
+        let endX = section.endX * Tuning.tile
         var prev = InputState(), jumpT = 0.0, died = false, gotSled = false
         for _ in 0..<Int(12 / Tuning.step) {
             var inp = InputState(); inp.moveX = 1
@@ -122,8 +151,8 @@ func runContentTests() {
             }
             if died || s.pom.body.box.minX > endX { break }
         }
-        expect(gotSled, "picked up the Rocket Sled")
-        expect(!died, "bot died during the chase at x=\(Int(s.pom.body.box.minX / Tuning.tile))")
-        expect(s.pom.body.box.minX > endX, "reached the section end (x=\(Int(s.pom.body.box.minX / Tuning.tile)))")
+        expect(gotSled, "\(id): picked up the Rocket Sled")
+        expect(!died, "\(id): bot died during the chase at x=\(Int(s.pom.body.box.minX / Tuning.tile))")
+        expect(s.pom.body.box.minX > endX, "\(id): reached the section end (x=\(Int(s.pom.body.box.minX / Tuning.tile)))")
     }
 }

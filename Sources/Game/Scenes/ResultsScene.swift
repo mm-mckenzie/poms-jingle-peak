@@ -25,7 +25,7 @@ final class ResultsScene: GameScene {
             }
             addChild(o)
         }
-        let go = UIArt.label("Enter / Ⓐ to continue", size: 30); go.position = CGPoint(x: 640, y: 170); go.zPosition = 11; addChild(go)
+        let go = UIArt.label("Enter, Ⓐ or click to continue", size: 30); go.position = CGPoint(x: 640, y: 170); go.zPosition = 11; addChild(go)
         router.audio?.playMusic("map")
         router.audio?.play(.ornament)
     }
@@ -33,7 +33,7 @@ final class ResultsScene: GameScene {
     override func tick(input: InputState, dt: Double) {
         t += dt
         guard t > 0.5 else { return }
-        if router.input.confirmPressed || input.jumpPressed {
+        if anyConfirm(input) {
             router.audio?.play(.menuSelect)
             if result.boss { router.goEnding() } else { router.goMap() }
         }
@@ -86,6 +86,6 @@ final class EndingScene: GameScene {
     override func tick(input: InputState, dt: Double) {
         t += dt
         pom.sync(pomState, events: [], dt: dt); pom.position = CGPoint(x: 330, y: 60)
-        if t > 1.0 && (router.input.confirmPressed || input.jumpPressed) { router.goMap() }
+        if t > 1.0 && anyConfirm(input) { router.goMap() }
     }
 }

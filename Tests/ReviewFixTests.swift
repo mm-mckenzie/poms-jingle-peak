@@ -17,10 +17,10 @@ func runReviewFixTests() {
         let json = #"{"id":"b","name":"B","theme":"treetop","music":"boss","snow":1.4,"start":[3,1],"goal":[3,1],"actors":[{"type":"oldDrift","at":[10,8]}],"boss":true}"#
         let s = LevelSession(def: makeDef(bossArena, json)); var p = InputState()
         let d = s.actors.first { $0.kind == "oldDrift" } as! OldDrift
-        for _ in 0..<3 { d.hit(world: s) }
+        d.hits = 4; d.hit(world: s)
         s.pom.kill()                                       // dies in the same moment as the final hit
         sessRun(s, sec(4), held(), prev: &p)
-        expect(d.hits == 3, "still defeated after Pom respawns (hits \(d.hits))")
+        expect(d.hits == 5, "still defeated after Pom respawns (hits \(d.hits))")
         expect(s.completed, "the level still completes")
     }
 

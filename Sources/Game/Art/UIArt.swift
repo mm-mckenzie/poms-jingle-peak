@@ -14,6 +14,7 @@ enum UIArt {
         }
         let top = SKLabelNode(fontNamed: font); top.text = text; top.fontSize = size; top.fontColor = color
         top.verticalAlignmentMode = .center; top.name = "top"
+        top.zPosition = 0.5                     // always in front of its outline
         n.addChild(top)
         return n
     }
@@ -25,6 +26,17 @@ enum UIArt {
         l.numberOfLines = 0; l.preferredMaxLayoutWidth = width
         l.horizontalAlignmentMode = .center; l.verticalAlignmentMode = .center
         return l
+    }
+
+    /// Rounded clickable button.
+    static func button(_ text: String, size: CGSize, fontSize: CGFloat, color: SKColor = Palette.candyRed) -> SKNode {
+        let n = SKNode()
+        n.addChild(TextureCache.shared.sprite("ui.button.\(Int(size.width))x\(Int(size.height)).\(color.description)", size: size) { c in
+            c.roundRect(CGRect(x: 3, y: 3, width: size.width - 6, height: size.height - 6), size.height / 2 - 4, fill: color, width: 5)
+            c.roundRect(CGRect(x: 14, y: size.height - 17, width: size.width - 28, height: 6), 3, fill: SKColor.white.withAlphaComponent(0.3), width: 0)
+        })
+        let l = label(text, size: fontSize); l.zPosition = 1; n.addChild(l)
+        return n
     }
 
     static func panel(_ size: CGSize) -> SKSpriteNode {
@@ -91,6 +103,16 @@ final class MenuNode: SKNode {
         let w = CGFloat(items[selected].count) * fontSize * 0.33
         marker.position = CGPoint(x: -w - 40, y: -CGFloat(selected) * spacing)
         if d != 0 { audio?.play(.menuMove) }
+    }
+
+    /// Highlights the row under the mouse; returns the row that was clicked, if any.
+    /// `side` is which half was clicked (-1 left, 1 right), for value rows.
+    func mouse(pointer: CGPoint?, click: CGPoint?, from scene: SKNode) -> (row: Int, side: Int)? {
+        let layout = MenuLayout(count: items.count, spacing: Double(spacing), halfWidth: 300)
+        func row(_ p: CGPoint) -> Int? { let q = convert(p, from: scene); return layout.row(x: Double(q.x), y: Double(q.y)) }
+        if let p = pointer, let r = row(p), r != selected { move(r - selected) }
+        guard let c = click, let r = row(c) else { return nil }
+        return (r, convert(c, from: scene).x < 0 ? -1 : 1)
     }
 
     /// Returns horizontal nudges (-1/0/1) for value items; handles vertical movement with key-repeat.

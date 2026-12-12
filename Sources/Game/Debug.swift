@@ -11,6 +11,7 @@ struct DebugOptions {
     var inputScript: [(InputState, Double)] = []
     var startAt: [Double]?
     var defeatBoss = false
+    var clicks: [(at: CGPoint, frame: Int)] = []
 
     static func parse(_ args: [String]) -> DebugOptions {
         var o = DebugOptions()
@@ -25,6 +26,12 @@ struct DebugOptions {
             case "--scene": o.scene = next; i += 1
             case "--autoplay": o.autoplay = true
             case "--defeat-boss": o.defeatBoss = true
+            case "--click":   // "640,300@60; 640,200@120"
+                for part in (next ?? "").split(separator: ";") {
+                    let n = part.split(whereSeparator: { ",@ ".contains($0) }).compactMap { Double($0) }
+                    if n.count == 3 { o.clicks.append((CGPoint(x: n[0], y: n[1]), Int(n[2]))) }
+                }
+                i += 1
             case "--audio-report": AudioReport.run(); exit(0)
             case "--at": o.startAt = (next ?? "").split(separator: ",").compactMap { Double($0) }; i += 1
             case "--input": o.inputScript = DebugOptions.parseScript(next ?? ""); i += 1
@@ -52,6 +59,7 @@ extension DebugOptions {
                 case "jump": i.jumpHeld = true
                 case "roll": i.rollHeld = true
                 case "whip": i.whipHeld = true
+                case "pause": i.pauseHeld = true
                 default: break
                 }
             }
@@ -81,7 +89,7 @@ enum AudioReport {
             for v in b { peak = max(peak, abs(v)); sum += Double(v * v) }
             return String(format: "peak %.2f rms %.3f len %.1fs", peak, (sum / Double(max(1, b.count))).squareRoot(), Double(b.count) / Synth.sr)
         }
-        for id in ["title", "map", "village", "caverns", "ridge", "boss", "ending"] {
+        for id in Songs.specs.keys.sorted() {
             let t0 = Date(); let b = Songs.render(id)!
             print("song \(id): \(stats(b)) render \(String(format: "%.2f", Date().timeIntervalSince(t0)))s")
         }

@@ -24,9 +24,12 @@ public enum Reachability {
         }
     }
 
-    public static func check(_ def: LevelDefinition) -> ReachReport {
-        let map = def.map
+    /// `checkpointsReachable`: also start from every checkpoint (when the Pathfinder has proven the route).
+    public static func check(_ def: LevelDefinition, checkpointsReachable: Bool = false) -> ReachReport {
+        var map = def.map
         let data = def.data
+        for a in data.actors where a.type == "crumble" && a.at.count >= 2 { map.set(Int(a.at[0]), Int(a.at[1]), .oneWay) }
+        let springs = Set(data.actors.filter { $0.type == "marshmallow" && $0.at.count >= 2 }.map { [Int($0.at[0]), Int($0.at[1])] })
         let ropes = data.ropes.filter { $0.at.count >= 2 }
         let zones = data.actors.filter { $0.type == "windZone" && $0.at.count >= 2 }
 
@@ -89,10 +92,11 @@ public enum Reachability {
         var seen: Set<Node> = [.ground(sc, sr)]
         var queue: [Node] = [.ground(sc, sr)]
         func visit(_ n: Node) { if seen.insert(n).inserted { queue.append(n) } }
+        if checkpointsReachable { for c in data.checkpoints { visit(.ground(Int(c[0]), Int(c[1]))) } }
 
         /// Jump/fall edges from a launch point to standable cells.
-        func jumpsFrom(_ c: Int, _ r: Int, checkArc: Bool) {
-            let x = ctx(c)
+        func jumpsFrom(_ c: Int, _ r: Int, checkArc: Bool, spring: Bool = false) {
+            let x = spring ? Ctx(maxUp: 6, bonus: 4, sled: false, scarf: false) : ctx(c)
             let maxDx = (reach(-3, x) ?? 8)
             for c2 in max(0, c - maxDx)...min(map.width - 1, c + maxDx) {
                 for r2 in max(0, r - map.height)...min(map.height + 1, r + x.maxUp) {
@@ -130,6 +134,7 @@ public enum Reachability {
             switch n {
             case .ground(let c, let r):
                 jumpsFrom(c, r, checkArc: true)
+                if springs.contains([c, r]) { jumpsFrom(c, r, checkArc: false, spring: true) }
                 // Snowball roll: slide along the floor through 1-tile-high gaps to the next standing spot.
                 for dir in [-1, 1] {
                     var c2 = c + dir
@@ -168,7 +173,9 @@ public enum Reachability {
         var grounds: [(Int, Int)] = [], others: [(Int, Int)] = []
         for n in seen {
             switch n {
-            case .ground(let c, let r): grounds.append((c, r))
+            case .ground(let c, let r):
+                grounds.append((c, r))
+                if springs.contains([c, r]) { for up in 4...7 { others.append((c, r + up)) } }
             case .rope(_, let c, let r): others.append((c, r))
             case .swing(let i):
                 // Pom hangs from the rope tip, which sweeps an arc up to the pendulum clamp (±1.35 rad).

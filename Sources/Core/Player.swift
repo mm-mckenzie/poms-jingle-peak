@@ -32,6 +32,8 @@ public struct Pom {
     var dropTimer: Double = 0
     var regrabTimer: Double = 0
     var lastRope: Int = -1
+    /// While positive, the rope Pom just left can't be caught again from the long "reaching" distance.
+    var noReachTimer: Double = 0
     var pending: [PomEvent] = []
 
     public init(at bottomCenter: Vec2) {
@@ -77,6 +79,12 @@ public struct Pom {
         pending.append(.bounced)
     }
 
+    /// Thrown upward by a marshmallow.
+    public mutating func launch(_ v: Double) {
+        body.vel.y = v; puffUsed = false; jumping = false; coyoteTimer = 0; bufferTimer = 0
+        pending.append(.bounced)
+    }
+
     public func whipBox() -> AABB? {
         guard whipTimer > 0, state != .dead else { return nil }
         let b = body.box
@@ -90,11 +98,8 @@ public struct Pom {
     func resolvingAltKeys(_ i: InputState) -> InputState {
         var r = i
         switch state {
-        case .climbing, .dead:
-            break                                   // Up/Down climb the rope; only Space jumps off
-        case .swinging:
-            r.jumpPressed = r.jumpPressed || i.altJumpPressed
-            r.jumpHeld = r.jumpHeld || i.altJumpHeld
+        case .climbing, .swinging, .dead:
+            break                                   // Up holds on (and climbs), Down slides or lets go; only Space jumps off
         case .normal, .rolling:
             r.jumpPressed = r.jumpPressed || i.altJumpPressed
             r.jumpHeld = r.jumpHeld || i.altJumpHeld
@@ -108,13 +113,17 @@ public struct Pom {
     }
 
     public mutating func step(_ rawInput: InputState, dt: Double, map: inout TileMap, ropes: inout [Rope], windLift: Double) -> [PomEvent] {
-        let input = resolvingAltKeys(rawInput)
         var ev = pending; pending = []
         if invuln > 0 { invuln -= dt }
         if whipTimer > 0 { whipTimer -= dt }
         if rollCooldown > 0 { rollCooldown -= dt }
         if dropTimer > 0 { dropTimer -= dt }
         if regrabTimer > 0 { regrabTimer -= dt }
+        if noReachTimer > 0 { noReachTimer -= dt }
+        let reaching = rawInput.moveY > 0.5            // holding W/Up: stretch out for nearby ropes
+        // Up next to a rope grabs it straight from the ground instead of jumping.
+        if case .normal = state, body.onGround, rawInput.altJumpPressed { tryGrab(&ropes, reaching: true, ev: &ev) }
+        let input = resolvingAltKeys(rawInput)         // after grabbing, so that press isn't also a jump
         bufferTimer = input.jumpPressed ? Tuning.jumpBuffer : max(0, bufferTimer - dt)
 
         if input.whipPressed && whipTimer <= 0 && state != .dead {
@@ -135,7 +144,7 @@ public struct Pom {
             break
         }
         stepNormal(input, dt: dt, map: &map, windLift: windLift, ev: &ev)
-        if case .normal = state, !body.onGround { tryGrab(&ropes, ev: &ev) }
+        if case .normal = state, !body.onGround { tryGrab(&ropes, reaching: reaching, ev: &ev) }
         ev += pending; pending = []
         return ev
     }
@@ -244,23 +253,25 @@ public struct Pom {
 
     // MARK: - Ropes
 
-    mutating func tryGrab(_ ropes: inout [Rope], ev: inout [PomEvent]) {
+    mutating func tryGrab(_ ropes: inout [Rope], reaching: Bool, ev: inout [PomEvent]) {
         let c = body.box.center
         for (i, rope) in ropes.enumerated() {
             if regrabTimer > 0 && i == lastRope { continue }
+            let far = reaching && !(noReachTimer > 0 && i == lastRope)
             switch rope.kind {
             case .climb:
                 let bottom = rope.anchor.y - rope.length
-                if abs(c.x - rope.anchor.x) <= 20 && body.box.maxY > bottom && body.box.minY < rope.anchor.y {
+                if abs(c.x - rope.anchor.x) <= (far ? Tuning.climbReach : 20) && body.box.maxY > bottom && body.box.minY < rope.anchor.y {
                     state = .climbing(rope: i); lastRope = i
                     body.vel = .zero
                     body.box.x = rope.anchor.x - body.box.w / 2
+                    body.box.y = max(body.box.y, bottom + 24 - body.box.h)   // never hang below the rope's end
                     ev.append(.grabbedRope); return
                 }
             case .swing:
                 let tip = rope.pendulum.tip(anchor: rope.anchor)
                 let hand = Vec2(x: c.x, y: body.box.maxY - 10)
-                if (hand - tip).length <= 40 {
+                if (hand - tip).length <= (far ? Tuning.swingReach : 40) {
                     state = .swinging(rope: i); lastRope = i
                     let rel = hand - rope.anchor
                     ropes[i].pendulum.angle = atan2(rel.x, -rel.y)
@@ -273,7 +284,7 @@ public struct Pom {
     }
 
     mutating func release(_ index: Int, ev: inout [PomEvent]) {
-        state = .normal; lastRope = index; regrabTimer = 0.25
+        state = .normal; lastRope = index; regrabTimer = 0.25; noReachTimer = 0.7
         jumping = true; puffUsed = false
         ev.append(.releasedRope)
     }
@@ -301,6 +312,9 @@ public struct Pom {
         if input.jumpPressed {
             let v = ropes[index].pendulum.tipVelocity
             body.vel = Vec2(x: v.x, y: max(v.y, 0) + Tuning.jumpVel * 0.6)
+            release(index, ev: &ev)
+        } else if input.altRollPressed {
+            body.vel = ropes[index].pendulum.tipVelocity     // Down: just let go
             release(index, ev: &ev)
         }
     }

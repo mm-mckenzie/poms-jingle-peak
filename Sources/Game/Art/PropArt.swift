@@ -80,7 +80,9 @@ enum PropArt {
                 let node: SKSpriteNode
                 switch theme.id {
                 case "caverns": node = v % 3 == 0 ? present(v) : crystal(v)
-                case "ridge": node = [pine(), lamp(), present(v), candyCane()][v % 4]
+                case "woods": node = [candyCane(), pine(), candyCane(), present(v), wreathSign()][v % 5]
+                case "toyworks": node = [present(v), bauble(v), present(v + 1), lamp()][v % 4]
+                case "ridge", "summit": node = [pine(), lamp(), present(v), candyCane()][v % 4]
                 case "treetop": node = [bauble(v), present(v), bauble(v + 1)][v % 3]
                 default: node = [candyCane(), present(v), lamp(), pine(), present(v + 1)][v % 5]
                 }

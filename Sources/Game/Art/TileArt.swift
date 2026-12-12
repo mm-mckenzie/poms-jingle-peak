@@ -1,67 +1,107 @@
 import SpriteKit
 
-/// Renders the tile map in 16×16-tile chunks, each one texture. Breakables can be removed.
+/// Renders the tile map in 16×16-tile chunks. Only chunks near the camera exist: the ones coming up are
+/// drawn ahead of time on a background queue and the ones left behind are dropped, so long levels stay light.
 final class TileLayer: SKNode {
     static let chunk = 16
     static let margin: CGFloat = 24
     private(set) var map: TileMap
     let theme: Theme
-    private var chunks: [Int: SKSpriteNode] = [:]
+    private var chunks: [Int: SKNode] = [:]
+    private var pending: [Int: Int] = [:]      // chunk key → version being drawn
     private var version = 0
+    private let queue = DispatchQueue(label: "poms.tiles", qos: .userInitiated)
+    private static var span: CGFloat { CGFloat(chunk) * CGFloat(Tuning.tile) }
 
     init(map: TileMap, theme: Theme) {
         self.map = map; self.theme = theme
         super.init()
-        let cw = (map.width + TileLayer.chunk - 1) / TileLayer.chunk
-        let ch = (map.height + TileLayer.chunk - 1) / TileLayer.chunk
-        for cx in 0..<cw { for cy in 0..<ch { render(cx, cy) } }
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    func key(_ cx: Int, _ cy: Int) -> Int { cx * 1000 + cy }
+    private func key(_ cx: Int, _ cy: Int) -> Int { cx * 1000 + cy }
 
-    func update(map newMap: TileMap, changed cells: [(Int, Int)]) {
-        map = newMap
-        var dirty = Set<Int>()
-        for (c, r) in cells {
-            for dc in -1...1 { for dr in -1...1 {
-                let cc = c + dc, rr = r + dr
-                guard cc >= 0, rr >= 0 else { continue }
-                dirty.insert(key(cc / TileLayer.chunk, rr / TileLayer.chunk))
-            } }
+    /// Make sure everything near the camera is (or soon will be) drawn.
+    func stream(camera: CGPoint) {
+        let s = TileLayer.span, rows = (map.height + TileLayer.chunk - 1) / TileLayer.chunk
+        let cols = (map.width + TileLayer.chunk - 1) / TileLayer.chunk
+        func range(_ ahead: CGFloat) -> ClosedRange<Int> {
+            let lo = max(0, Int(floor((camera.x - ahead) / s))), hi = min(cols - 1, Int(floor((camera.x + ahead) / s)))
+            return lo...max(lo, hi)
         }
-        for k in dirty { render(k / 1000, k % 1000) }
-    }
-
-    private func render(_ cx: Int, _ cy: Int) {
-        chunks[key(cx, cy)]?.removeFromParent()
-        version += 1
-        let n = TileLayer.chunk, t = CGFloat(Tuning.tile), m = TileLayer.margin
-        let size = CGSize(width: CGFloat(n) * t + 2 * m, height: CGFloat(n) * t + 2 * m)
-        let c0 = cx * n, r0 = cy * n
-        var any = false
-        for c in c0..<(c0 + n) { for r in r0..<(r0 + n) where map.tile(c, r) != .empty && c < map.width { any = true } }
-        guard any else { return }
-        let tex = TextureCache.shared.texture("chunk.\(theme.id).\(cx).\(cy).\(version)", size: size) { ctx in
-            ctx.translateBy(x: m - CGFloat(c0) * t, y: m - CGFloat(r0) * t)
-            // Pass 1: fills, pass 2: caps and outlines on top.
-            for pass in 0..<2 {
-                for c in (c0 - 1)...(c0 + n) {
-                    for r in (r0 - 1)...(r0 + n) {
-                        guard c >= 0, c < map.width, r >= 0, r < map.height else { continue }
-                        drawTile(ctx, c, r, pass: pass)
+        let visible = range(720), near = range(2200), keep = range(3300)
+        for cx in near { for cy in 0..<rows {
+            let k = key(cx, cy)
+            guard chunks[k] == nil else { continue }
+            if visible.contains(cx) { place(k, image: TileLayer.draw(map, theme, cx, cy), cx, cy) }
+            else if pending[k] == nil {
+                version += 1; let v = version; pending[k] = v
+                let map = self.map, theme = self.theme
+                queue.async { [weak self] in
+                    let img = TileLayer.draw(map, theme, cx, cy)
+                    DispatchQueue.main.async {
+                        guard let self, self.pending[k] == v else { return }
+                        if self.chunks[k] == nil { self.place(k, image: img, cx, cy) }
                     }
                 }
             }
-        }
-        let s = SKSpriteNode(texture: tex, size: size)
-        s.anchorPoint = .zero
-        s.position = CGPoint(x: CGFloat(c0) * t - m, y: CGFloat(r0) * t - m)
-        addChild(s)
-        chunks[key(cx, cy)] = s
+        } }
+        for (k, n) in chunks where !keep.contains(k / 1000) { n.removeFromParent(); chunks[k] = nil }
     }
 
-    private func drawTile(_ ctx: CGContext, _ c: Int, _ r: Int, pass: Int) {
+    /// Redraw around tiles that changed (smashed ice walls).
+    func update(map newMap: TileMap, changed cells: [(Int, Int)]) {
+        var dirty = Set<Int>()
+        for (c, r) in cells {
+            map.set(c, r, newMap.tile(c, r))
+            for dc in -1...1 { for dr in -1...1 where c + dc >= 0 && r + dr >= 0 { dirty.insert(key((c + dc) / TileLayer.chunk, (r + dr) / TileLayer.chunk)) } }
+        }
+        for k in dirty {
+            pending[k] = nil                    // anything in flight shows the old tiles
+            if chunks[k] != nil { place(k, image: TileLayer.draw(map, theme, k / 1000, k % 1000), k / 1000, k % 1000) }
+        }
+    }
+
+    private func place(_ k: Int, image: CGImage?, _ cx: Int, _ cy: Int) {
+        pending[k] = nil
+        chunks[k]?.removeFromParent()
+        guard let image else { chunks[k] = SKNode(); return }   // an all-empty chunk: remember there's nothing to draw
+        let size = TileLayer.span + 2 * TileLayer.margin
+        let tex = SKTexture(cgImage: image); tex.filteringMode = .linear
+        let s = SKSpriteNode(texture: tex, size: CGSize(width: size, height: size))
+        s.anchorPoint = .zero
+        s.position = CGPoint(x: CGFloat(cx) * TileLayer.span - TileLayer.margin, y: CGFloat(cy) * TileLayer.span - TileLayer.margin)
+        addChild(s); chunks[k] = s
+    }
+
+    /// Thread-safe: touches only its arguments.
+    private static func draw(_ map: TileMap, _ theme: Theme, _ cx: Int, _ cy: Int) -> CGImage? {
+        let n = chunk, t = CGFloat(Tuning.tile), m = margin, c0 = cx * n, r0 = cy * n
+        var any = false
+        for c in c0..<min(map.width, c0 + n) { for r in r0..<(r0 + n) where map.tile(c, r) != .empty { any = true } }
+        guard any else { return nil }
+        let px = Int((CGFloat(n) * t + 2 * m) * 2)
+        let ctx = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.scaleBy(x: 2, y: 2); ctx.setLineJoin(.round); ctx.setLineCap(.round)
+        ctx.translateBy(x: m - CGFloat(c0) * t, y: m - CGFloat(r0) * t)
+        let painter = TilePainter(map: map, theme: theme)
+        for pass in 0..<2 {                     // fills first, then caps and outlines on top
+            for c in (c0 - 1)...(c0 + n) { for r in (r0 - 1)...(r0 + n) {
+                guard c >= 0, c < map.width, r >= 0, r < map.height else { continue }
+                painter.drawTile(ctx, c, r, pass: pass)
+            } }
+        }
+        return ctx.makeImage()
+    }
+}
+
+/// Draws single tiles.
+struct TilePainter {
+    let map: TileMap
+    let theme: Theme
+
+    func drawTile(_ ctx: CGContext, _ c: Int, _ r: Int, pass: Int) {
         let t = CGFloat(Tuning.tile)
         let rect = CGRect(x: CGFloat(c) * t, y: CGFloat(r) * t, width: t, height: t)
         let tile = map.tile(c, r)

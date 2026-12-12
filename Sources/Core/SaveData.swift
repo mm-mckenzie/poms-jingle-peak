@@ -65,7 +65,9 @@ public final class SaveStore {
     }
 
     /// Default location: ~/Library/Application Support/PomsJinglePeak
+    /// (POMS_SAVE_DIR overrides it so automated runs never touch the player's progress.)
     public static func defaultDirectory() -> URL {
+        if let d = ProcessInfo.processInfo.environment["POMS_SAVE_DIR"], !d.isEmpty { return URL(fileURLWithPath: d) }
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
         return base.appendingPathComponent("PomsJinglePeak")
@@ -93,7 +95,7 @@ public final class SaveStore {
     public func isUnlocked(_ id: String, manifest: WorldManifest) -> Bool {
         let order = manifest.levelOrder
         guard let i = order.firstIndex(of: id) else { return false }
-        if i == 0 { return true }
+        if i == 0 || data.levels[id]?.cleared == true { return true }
         return data.levels[order[i - 1]]?.cleared == true
     }
 }

@@ -24,11 +24,17 @@ public enum Tuning {
     public static let whipReach = 72.0
     public static let bounceVel = 1000.0
     public static let bounceHoldVel = 1350.0
+    public static let marshmallowVel = 1550.0
+    public static let marshmallowHoldVel = 1820.0
     public static let invuln = 1.2
     public static let maxHearts = 3
     public static let pomSize = (w: 44.0, h: 96.0)
     public static let pomRollSize = (w: 56.0, h: 56.0)
     public static let climbSpeed = 260.0
+    public static let climbReach = 48.0
+    public static let swingReach = 90.0
+    /// Enemies further than this from Pom stand still until he gets near.
+    public static let wakeTiles = 22.0
     public static let swingPush = 3.0
     public static let scarfPuffVel = 1050.0
     public static let scarfGlideFall = 180.0

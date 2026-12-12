@@ -1,6 +1,6 @@
 import Foundation
 
-/// Big rolling snowball thrown by Old Drift. Whip it to send it flying back at him.
+/// Big rolling snowball thrown by Old Drift. Whip it, roll into it or stomp it to send it flying back at him.
 public final class GiantSnowball: Actor {
     override public class var size: (w: Double, h: Double) { (96, 96) }
     public weak var owner: OldDrift?
@@ -13,7 +13,7 @@ public final class GiantSnowball: Actor {
         if returning, let d = owner {
             let dir = d.box.center - box.center
             let len = max(dir.length, 1)
-            vel = dir * (700 / len)
+            vel = dir * (950 / len)
             box = box.offsetBy(vel * dt)
             if box.intersects(d.box) { hitOwner(world: world) }
             return
@@ -36,61 +36,81 @@ public final class GiantSnowball: Actor {
         guard !returning else { return }
         returning = true
     }
-    override public func rolledInto(world: ActorWorld) {}
+    override public func rolledInto(world: ActorWorld) { whipped(world: world) }
     override public func pomTouched(world: ActorWorld, stomp: Bool) {
         if returning { return }
+        if stomp { whipped(world: world); world.pom.bounce(holdingJump: world.jumpHeld); return }
         if let d = owner, box.intersects(d.box) { hitOwner(world: world); return }
         world.pom.hurt()
     }
     override public func reset() { alive = false }
 }
 
-/// Old Drift, the sulky storm-cloud spirit. Drops icicles, rolls giant snowballs, and
-/// is beaten by bouncing his own snowballs back at him three times.
+/// Old Drift, the sulky storm-cloud spirit. Five quick phases, one hit each, and every attack leaves
+/// an opening: bounce his snowballs back, or bonk him while he's dizzy from a belly-flop.
 public final class OldDrift: Actor {
     override public class var size: (w: Double, h: Double) { (192, 144) }
+    public static let maxHits = 5
+    public enum Attack: Equatable { case icicles, icicleSweep, snowball, snowballPair, swoop }
     public enum Phase: Equatable {
-        case idle(Double), iciclesTell(Double), snowballTell(Double), flinch(Double), defeated(Double), done
+        case idle(Double), tell(Attack, Double), swooping, dizzy(Double), rising, flinch(Double), defeated(Double), done
     }
+    /// What he does in each phase, looped until he's hit.
+    static let scripts: [[Attack]] = [
+        [.snowball],                      // 1: learn to send the snowball back
+        [.swoop, .icicles],               // 2: belly-flop, then bonk him while he's dizzy
+        [.snowballPair, .icicles],        // 3: snowballs from both sides
+        [.swoop, .icicleSweep],           // 4: a faster belly-flop, then a wave of icicles
+        [.snowballPair, .swoop, .icicleSweep],   // 5: the big finish, everything at once
+    ]
+    static let tellTime = 0.55, dizzyTime = 2.4, swoopSpeed = 1250.0
+
     public var hits = 0
-    public var phase: Phase = .idle(1.5)
-    var nextAttackIsIcicles = true
+    public var phase: Phase = .idle(1.0)
+    var step = 0
+    var target = Vec2.zero
     override public var isEnemy: Bool { true }
     override public var stompable: Bool { false }
-    override public var harmful: Bool { hits < 3 }
-
-    public var speedMul: Double { [1.0, 1.25, 1.5][min(hits, 2)] }
+    public var isDizzy: Bool { if case .dizzy = phase { return true }; return false }
+    public var isBeaten: Bool { hits >= OldDrift.maxHits }
+    override public var harmful: Bool {
+        switch phase {
+        case .dizzy, .flinch, .rising, .defeated, .done: return false
+        default: return !isBeaten
+        }
+    }
+    public var speedMul: Double { 1 + 0.12 * Double(min(hits, 4)) }
+    var floorY: Double { (props["floorY"] ?? 1) * Tuning.tile }
 
     override public func update(dt: Double, world: ActorWorld) {
         super.update(dt: dt, world: world)
-        if case .defeated = phase {} else if case .done = phase {} else {
-            box.x = spawnBox.x + 220 * sin(age * 0.6 * speedMul)
-        }
         let m = speedMul
+        let pomX = world.pom.body.box.center.x
         switch phase {
         case .idle(let t):
-            if t - dt * m > 0 { phase = .idle(t - dt * m) }
-            else { phase = nextAttackIsIcicles ? .iciclesTell(0.6) : .snowballTell(0.6) }
-        case .iciclesTell(let t):
-            if t - dt * m > 0 { phase = .iciclesTell(t - dt * m); break }
-            let top = world.map.pixelHeight
-            let px = world.pom.body.box.center.x
-            for dx in [-110.0, 0, 110] {
-                world.spawn(FallingIcicle(kind: "fallingIcicle", at: Vec2(x: px + dx, y: top), props: ["boss": 1]))
-            }
-            nextAttackIsIcicles = false
-            phase = .idle(1.0)
-        case .snowballTell(let t):
-            if t - dt * m > 0 { phase = .snowballTell(t - dt * m); break }
-            let floorY = (props["floorY"] ?? 1) * Tuning.tile
-            let sb = GiantSnowball(kind: "giantSnowball", at: Vec2(x: box.center.x, y: floorY), props: [:])
-            sb.owner = self
-            sb.vel.x = (world.pom.body.box.center.x >= box.center.x ? 1 : -1) * 380 * m
-            world.spawn(sb)
-            nextAttackIsIcicles = true
-            phase = .idle(1.6)
+            hover(dt)
+            if t - dt * m > 0 { phase = .idle(t - dt * m); break }
+            let script = OldDrift.scripts[min(hits, OldDrift.scripts.count - 1)]
+            phase = .tell(script[step % script.count], OldDrift.tellTime); step += 1
+        case .tell(let a, let t):
+            // Before a belly-flop he hangs still, shaking; otherwise he keeps drifting.
+            if a != .swoop { hover(dt) }
+            if t - dt * m > 0 { phase = .tell(a, t - dt * m); break }
+            perform(a, pomX: pomX, world: world)
+        case .swooping:
+            let to = target - Vec2(x: box.center.x, y: box.minY)
+            let move = OldDrift.swoopSpeed * m * dt
+            if to.length <= move {
+                box.x = target.x - box.w / 2; box.y = target.y
+                phase = .dizzy(OldDrift.dizzyTime); world.emit(.bossSlam)
+            } else { box = box.offsetBy(to * (move / to.length)) }
+        case .dizzy(let t):
+            phase = t - dt > 0 ? .dizzy(t - dt) : .rising
+        case .rising:
+            box.y = approach(box.y, spawnBox.y, 800 * dt)
+            if box.y == spawnBox.y { phase = .idle(0.35) }
         case .flinch(let t):
-            phase = t - dt > 0 ? .flinch(t - dt) : .idle(0.8)
+            phase = t - dt > 0 ? .flinch(t - dt) : .rising
         case .defeated(let t):
             if t - dt > 0 { phase = .defeated(t - dt) } else { phase = .done; world.reachGoal() }
         case .done:
@@ -98,20 +118,60 @@ public final class OldDrift: Actor {
         }
     }
 
-    public func hit(world: ActorWorld) {
-        if case .defeated = phase { return }
-        if case .done = phase { return }
-        hits += 1
-        world.emit(.bossHit(hits))
-        if hits >= 3 { phase = .defeated(2.5); world.emit(.bossDefeated) }
-        else { phase = .flinch(1.5) }
+    func hover(_ dt: Double) {
+        box.x = approach(box.x, spawnBox.x + 260 * sin(age * 0.8 * speedMul), 500 * dt)
     }
 
-    override public func pomTouched(world: ActorWorld, stomp: Bool) { if harmful { world.pom.hurt() } }
-    override public func whipped(world: ActorWorld) {}
-    override public func rolledInto(world: ActorWorld) {}
+    func perform(_ a: Attack, pomX: Double, world: ActorWorld) {
+        let top = world.map.pixelHeight, width = world.map.pixelWidth
+        func icicle(_ x: Double, _ delay: Double) {
+            world.spawn(FallingIcicle(kind: "fallingIcicle", at: Vec2(x: x, y: top), props: ["boss": 1, "delay": delay]))
+        }
+        func ball(fromX x: Double, dir: Double) {
+            let sb = GiantSnowball(kind: "giantSnowball", at: Vec2(x: x, y: floorY), props: [:])
+            sb.owner = self; sb.vel.x = dir * 400 * speedMul
+            world.spawn(sb)
+        }
+        switch a {
+        case .icicles:
+            for dx in [-110.0, 0, 110] { icicle(pomX + dx, 0.6) }
+            phase = .idle(0.7)
+        case .icicleSweep:
+            // A wave that chases across the whole branch from the far side toward Pom.
+            let fromLeft = pomX > width / 2
+            for i in 0..<7 { let f = (Double(i) + 0.5) / 7; icicle(width * (fromLeft ? f : 1 - f), 0.5 + 0.13 * Double(i)) }
+            phase = .idle(1.1)
+        case .snowball:
+            ball(fromX: box.center.x, dir: pomX >= box.center.x ? 1 : -1)
+            phase = .idle(1.1)
+        case .snowballPair:
+            ball(fromX: 110, dir: 1); ball(fromX: width - 110, dir: -1)
+            phase = .idle(1.6)
+        case .swoop:
+            target = Vec2(x: min(max(pomX, box.w / 2), width - box.w / 2), y: floorY)
+            phase = .swooping
+        }
+    }
+
+    public func hit(world: ActorWorld) {
+        switch phase { case .flinch, .defeated, .done: return; default: break }
+        hits += 1; step = 0
+        world.emit(.bossHit(hits))
+        if isBeaten { phase = .defeated(2.5); world.emit(.bossDefeated); return }
+        phase = .flinch(0.7)
+        // Halfway through, a mug of cocoa to keep the fight friendly.
+        if hits == 2 { world.spawn(Cocoa(kind: "cocoa", at: Vec2(x: world.map.pixelWidth / 2, y: floorY), props: [:])) }
+    }
+
+    override public func pomTouched(world: ActorWorld, stomp: Bool) {
+        if isDizzy { if stomp { hit(world: world); world.pom.bounce(holdingJump: world.jumpHeld) } }
+        else if harmful { world.pom.hurt() }
+    }
+    override public func whipped(world: ActorWorld) { if isDizzy { hit(world: world) } }
+    override public func rolledInto(world: ActorWorld) { if isDizzy { hit(world: world) } }
+    /// After Pom melts, the fight resumes at the phase he'd reached (and once beaten, stays beaten).
     override public func reset() {
-        if hits >= 3 { return }   // once beaten, stays beaten even if Pom dies during the celebration
-        box = spawnBox; hits = 0; phase = .idle(1.5); nextAttackIsIcicles = true; age = 0; alive = true
+        if isBeaten { return }
+        box = spawnBox; phase = .idle(1.0); step = 0; age = 0; alive = true
     }
 }

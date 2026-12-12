@@ -6,7 +6,7 @@ final class PauseOverlay: SKNode {
     var mainMenu: MenuNode
     var mode = 0  // 0 main, 1 controls, 2 settings
     var sub: SKNode?
-    let panel = UIArt.panel(CGSize(width: 760, height: 560))
+    let panel = UIArt.panel(CGSize(width: 860, height: 560))
 
     init(scene: LevelScene) {
         level = scene
@@ -17,6 +17,7 @@ final class PauseOverlay: SKNode {
         let title = UIArt.label("Paused", size: 56, color: Palette.gold); title.position = CGPoint(x: 0, y: 210); title.name = "title"; addChild(title)
         mainMenu.position = CGPoint(x: 0, y: 110); mainMenu.audio = scene.router.audio
         addChild(mainMenu)
+        panel.zPosition = 1; title.zPosition = 2; mainMenu.zPosition = 2
         zPosition = 2000
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -27,7 +28,8 @@ final class PauseOverlay: SKNode {
         switch mode {
         case 0:
             mainMenu.handle(input, dt: 1.0 / 60)
-            if confirm || input.jumpPressed {
+            let clicked = mainMenu.mouse(pointer: level.pointer, click: level.click, from: level)
+            if confirm || input.jumpPressed || clicked != nil {
                 router.audio?.play(.menuSelect)
                 switch mainMenu.selected {
                 case 0: level.setPaused(false)
@@ -38,10 +40,13 @@ final class PauseOverlay: SKNode {
                 }
             }
         case 1:
-            if confirm || back || input.jumpPressed { closeSub() }
+            if back || level.anyConfirm(input) { closeSub() }
         default:
             guard let s = sub as? MenuNode else { return }
-            let h = s.handle(input, dt: 1.0 / 60)
+            var h = s.handle(input, dt: 1.0 / 60)
+            let clicked = s.mouse(pointer: level.pointer, click: level.click, from: level)
+            if let c = clicked, c.row < 2 { h = c.side }        // click left/right half of a volume row
+            let confirm = confirm || (clicked?.row ?? 0) >= 2
             let settings = router.save.data.settings
             if h != 0 || confirm || input.jumpPressed {
                 let step = h != 0 ? Double(h) * 0.1 : 0.1
@@ -77,7 +82,7 @@ final class PauseOverlay: SKNode {
         mode = 2; mainMenu.isHidden = true
         let m = MenuNode(items: settingsItems(), fontSize: 36, spacing: 70)
         m.position = CGPoint(x: 0, y: 100); m.audio = level?.router.audio
-        addChild(m); sub = m
+        m.zPosition = 2; addChild(m); sub = m
     }
     func refreshSettings() {
         guard let m = sub as? MenuNode else { return }
@@ -87,19 +92,19 @@ final class PauseOverlay: SKNode {
     func showControls() {
         mode = 1; mainMenu.isHidden = true
         let n = SKNode()
-        let rows = [("Move", "Arrows / WASD", "Stick / D-pad"), ("Jump", "Space / Z / W / ↑", "Ⓐ"), ("Snowball Roll", "X / Shift / S / ↓", "Ⓧ"),
+        let rows = [("Move", "Arrows / WASD", "Stick / D-pad"), ("Jump", "Space / Z / W / ↑", "Ⓐ"), ("Ropes", "Hold W / ↑, Space off", "Stick up, Ⓐ off"), ("Snowball Roll", "X / Shift / S / ↓", "Ⓧ"),
                     ("Scarf Whip", "C", "Ⓑ"), ("Pause", "Esc / P", "Menu"), ("Drop through", "Down + Jump", "Down + Ⓐ")]
         for (i, r) in rows.enumerated() {
-            let y = CGFloat(120 - i * 52)
+            let y = CGFloat(130 - i * 48)
             for (j, text) in [r.0, r.1, r.2].enumerated() {
                 let l = SKLabelNode(fontNamed: j == 0 ? "Avenir-Black" : "Avenir-Heavy")
                 l.text = text; l.fontSize = 28; l.fontColor = j == 0 ? Palette.gold : .white
-                l.horizontalAlignmentMode = .left; l.position = CGPoint(x: -320 + CGFloat(j) * 230, y: y)
+                l.horizontalAlignmentMode = .left; l.position = CGPoint(x: [-380, -130, 190][j], y: y)
                 n.addChild(l)
             }
         }
-        let back = UIArt.label("Enter / Ⓐ to go back", size: 26); back.position = CGPoint(x: 0, y: -210); n.addChild(back)
-        addChild(n); sub = n
+        let back = UIArt.label("Enter, Ⓐ or click to go back", size: 26); back.position = CGPoint(x: 0, y: -210); n.addChild(back)
+        n.zPosition = 2; addChild(n); sub = n
     }
 
     func closeSub() { sub?.removeFromParent(); sub = nil; mode = 0; mainMenu.isHidden = false }

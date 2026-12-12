@@ -64,8 +64,10 @@ final class MapScene: GameScene {
         pom.effectsLayer = fx; pom.setScale(0.8); pom.zPosition = 10
         addChild(pom)
         pomState.body.onGround = true
-        let hint = UIArt.label("← → choose   Enter / Ⓐ play   Esc title", size: 24)
+        let hint = UIArt.label(router.input.hasController ? "Stick: choose    Ⓐ: play    or click a level" : "← → choose    Enter: play    or click a level", size: 24)
         hint.position = CGPoint(x: 640, y: 30); hint.zPosition = 20; addChild(hint)
+        let back = UIArt.button("Title", size: CGSize(width: 130, height: 50), fontSize: 24)
+        back.position = MapScene.backButton; back.zPosition = 20; addChild(back)
         updateName()
         router.audio?.playMusic("map")
     }
@@ -79,6 +81,17 @@ final class MapScene: GameScene {
         addChild(l); nameLabel = l
         _ = m
     }
+
+    static let backButton = CGPoint(x: 90, y: 675)
+
+    /// The unlocked level whose lantern is under a point.
+    func level(at p: CGPoint) -> Int? {
+        guard let m = router.manifest else { return nil }
+        return points.indices.first { i in
+            abs(p.x - points[i].x - 15) < 62 && p.y > points[i].y - 22 && p.y < points[i].y + 112 && router.save.isUnlocked(ids[i], manifest: m)
+        }
+    }
+    func play() { router.audio?.play(.menuSelect); router.goLevel(ids[index]) }
 
     override func tick(input: InputState, dt: Double) {
         if !points.isEmpty {
@@ -99,9 +112,16 @@ final class MapScene: GameScene {
             }
         }
         lastAxis = axis
+        if let p = pointer, let i = level(at: p), i != index {
+            pomState.facing = i > index ? 1 : -1
+            index = i; router.audio?.play(.menuMove); updateName()
+        }
+        if let c = click {
+            if abs(c.x - MapScene.backButton.x) < 65 && abs(c.y - MapScene.backButton.y) < 25 { router.goTitle(); return }
+            if level(at: c) != nil { play(); return }
+        }
         if (router.input.confirmPressed || input.jumpPressed) && !ids.isEmpty {
-            router.audio?.play(.menuSelect)
-            router.goLevel(ids[index])
+            play()
         } else if input.pausePressed {
             router.goTitle()
         }

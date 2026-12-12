@@ -32,7 +32,12 @@ final class JingleBat: Actor {
         super.update(dt: dt, world: world)
         let cycle = period + JingleBat.diveTime
         let p = age.truncatingRemainder(dividingBy: cycle)
-        if p < dt { jingled = false; facing = world.pom.body.box.center.x >= box.center.x ? 1 : -1 }
+        if p < dt {
+            jingled = false; facing = world.pom.body.box.center.x >= box.center.x ? 1 : -1
+            // Never roam far from home, so bats don't pile up on Pom over a long level.
+            let off = box.center.x - spawnBox.center.x
+            if abs(off) > 3 * Tuning.tile { facing = off > 0 ? -1 : 1 }
+        }
         if p < period {
             box.y = spawnBox.y + 10 * sin(age * 4)
             if !jingled && p >= period - 0.6 { jingled = true; world.emit(.jingle) }

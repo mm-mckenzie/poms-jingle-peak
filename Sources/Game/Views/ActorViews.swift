@@ -39,7 +39,15 @@ enum ActorViews {
             n.addChild(e)
             let glow = SKSpriteNode(color: SKColor.white.withAlphaComponent(0.06), size: CGSize(width: w, height: h)); glow.anchorPoint = .zero
             n.addChild(glow)
-        case "oldDrift": n.addChild(sprite(EnemyArt.oldDrift(mood: 0), CGSize(width: 240, height: 190), anchorY: 0.12))
+        case "oldDrift":
+            n.addChild(sprite(EnemyArt.oldDrift(mood: 0), CGSize(width: 240, height: 190), anchorY: 0.12))
+            let stars = SKSpriteNode(texture: EnemyArt.dizzyStars()); stars.size = CGSize(width: 150, height: 50)
+            stars.position.y = 185; stars.zPosition = 1; stars.name = "stars"; stars.isHidden = true; n.addChild(stars)
+        case "marshmallow": n.addChild(sprite(EnemyArt.marshmallow(), CGSize(width: 96, height: 60)))
+        case "cocoa": n.addChild(sprite(EnemyArt.cocoa(), CGSize(width: 64, height: 68)))
+        case "nutcracker": n.addChild(sprite(EnemyArt.nutcracker(windUp: false), CGSize(width: 84, height: 108)))
+        case "candyShot": n.addChild(sprite(EnemyArt.candyShot(), CGSize(width: 36, height: 36), anchorY: 0.5))
+        case "crumble": n.addChild(sprite(EnemyArt.crumble(), CGSize(width: 70, height: 34), anchorY: 1))
         default:
             NSLog("PomsJinglePeak: no view for actor kind \(a.kind)")
             n.addChild(SKSpriteNode(color: .magenta, size: CGSize(width: a.box.w, height: a.box.h)))
@@ -79,15 +87,37 @@ enum ActorViews {
         case "oldDrift":
             let d = a as! OldDrift
             n.position = CGPoint(x: b.center.x, y: b.minY + sin(t * 2) * 6)
-            var mood = min(d.hits, 2)
+            var mood = min(d.hits / 2, 2)
             if case .defeated = d.phase { mood = 3 }; if case .done = d.phase { mood = 3 }
             if s.userData?["mood"] as? Int != mood { s.texture = EnemyArt.oldDrift(mood: mood); s.userData = ["mood": mood] }
             switch d.phase {
-            case .snowballTell(let r): let k = 1 + 0.18 * (1 - r / 0.6); s.setScale(CGFloat(k))   // inhale
-            case .iciclesTell: s.setScale(1); s.colorBlendFactor = CGFloat(0.4 + 0.3 * sin(t * 30)); s.color = Palette.ice
+            case .tell(.snowball, let r), .tell(.snowballPair, let r): let k = 1 + 0.2 * (1 - r / OldDrift.tellTime); s.setScale(CGFloat(k)); s.colorBlendFactor = 0   // inhale
+            case .tell(.swoop, let r): s.setScale(1); s.colorBlendFactor = 0.45; s.color = Palette.candyRed; s.zRotation = CGFloat(sin(t * 45) * 0.06); n.position.y += 40 * CGFloat(1 - r / OldDrift.tellTime)
+            case .swooping: s.setScale(1); s.xScale = 0.9; s.yScale = 1.15; s.colorBlendFactor = 0.3; s.color = Palette.candyRed; s.zRotation = 0
+            case .dizzy: s.xScale = 1.12; s.yScale = 0.82; s.colorBlendFactor = 0; s.zRotation = CGFloat(sin(t * 6) * 0.07)
+            case .tell: s.setScale(1); s.colorBlendFactor = CGFloat(0.4 + 0.3 * sin(t * 30)); s.color = Palette.ice
             case .flinch: s.setScale(1); s.zRotation = CGFloat(sin(t * 40) * 0.08); s.colorBlendFactor = 0.5; s.color = .white
             default: s.setScale(1); s.zRotation = 0; s.colorBlendFactor = 0
             }
+            if let stars = n.childNode(withName: "stars") { stars.isHidden = !d.isDizzy; stars.position.x = CGFloat(sin(t * 5) * 14) }
+        case "marshmallow":
+            n.position = CGPoint(x: b.center.x, y: b.minY - 2)
+            let q = (a as! Marshmallow).squash, k = q < 0.5 ? cos(q * 25) * (0.5 - q) * 0.7 : 0
+            s.xScale = CGFloat(1 + k); s.yScale = CGFloat(1 - k)
+        case "cocoa": n.position = CGPoint(x: b.center.x, y: b.minY + sin(t * 2.5) * 4)
+        case "candyShot": n.position = CGPoint(x: b.center.x, y: b.center.y); s.zRotation = CGFloat(-t * 8)
+        case "nutcracker":
+            n.position = CGPoint(x: b.center.x, y: b.minY)
+            s.xScale = a.facing >= 0 ? 1 : -1
+            s.texture = EnemyArt.nutcracker(windUp: (a as! Nutcracker).windingUp)
+        case "crumble":
+            var x = b.center.x
+            switch (a as! CrumbleStep).phase {
+            case .whole: s.alpha = 1
+            case .shaking: s.alpha = 1; x += sin(t * 70) * 3
+            case .gone(let r): s.alpha = r < 0.4 ? CGFloat(1 - r / 0.4) * 0.6 : 0
+            }
+            n.position = CGPoint(x: x, y: b.maxY + 2)
         default:
             n.position = CGPoint(x: b.center.x, y: b.minY)
             if a.isEnemy {

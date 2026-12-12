@@ -52,11 +52,11 @@ final class Backdrop: SKNode {
             c.fillEllipse(in: CGRect(x: x, y: y, width: r * 2, height: r * 2))
         }
         switch t.id {
-        case "village", "ridge":
+        case "village", "ridge", "woods", "toyworks":
             c.glow(CGPoint(x: 1010, y: 590), 110, color: SKColor(hex: 0xFFF3C4), alpha: 0.35)
             c.circle(CGPoint(x: 1010, y: 590), 44, fill: SKColor(hex: 0xFFF6D8), width: 0)
             c.circle(CGPoint(x: 995, y: 600), 8, fill: SKColor(hex: 0xEFE2B8), width: 0)
-        case "treetop":
+        case "treetop", "summit":
             // aurora ribbons
             for (i, col) in [Palette.mint, SKColor(hex: 0x8C7CF0)].enumerated() {
                 let p = CGMutablePath()
@@ -101,7 +101,7 @@ final class Backdrop: SKNode {
             drawMid(c, t)
         default:
             let p = ridgePath(base: 110, amp: 40, waves: [3, 7], phase: 2.1)
-            c.addPath(p); c.setFillColor(t.near.withAlphaComponent(t.id == "village" || t.id == "ridge" ? 0.9 : 0.7).cgColor); c.fillPath()
+            c.addPath(p); c.setFillColor(t.near.withAlphaComponent(["village", "ridge", "woods", "summit"].contains(t.id) ? 0.9 : 0.7).cgColor); c.fillPath()
             c.addPath(p); c.setStrokeColor(Palette.outline.withAlphaComponent(0.25).cgColor); c.setLineWidth(3); c.strokePath()
         }
     }
@@ -150,7 +150,47 @@ final class Backdrop: SKNode {
                 c.poly([CGPoint(x: x + 70, y: h), CGPoint(x: x + 90, y: h - CGFloat(120 + hash2(i, 5) * 140)), CGPoint(x: x + 110, y: h)],
                        fill: t.mid, stroke: Palette.outline.withAlphaComponent(0.4), width: 3)
             }
-        case "ridge":
+        case "woods":
+            // A forest of giant candy canes between dark pines.
+            for i in 0..<11 {
+                let x = CGFloat(i) * w / 11 + 20 + CGFloat(hash2(i, 1) * 40)
+                if i % 2 == 0 { drawPine(c, x: x, y: 118, scale: CGFloat(1.1 + hash2(i, 2) * 0.8), color: t.mid, lights: true, seed: i); continue }
+                let hh = CGFloat(200 + hash2(i, 3) * 150), r: CGFloat = 30
+                let p = CGMutablePath()
+                p.move(to: CGPoint(x: x, y: 100)); p.addLine(to: CGPoint(x: x, y: 100 + hh))
+                p.addArc(center: CGPoint(x: x + r, y: 100 + hh), radius: r, startAngle: .pi, endAngle: 0, clockwise: true)
+                p.addLine(to: CGPoint(x: x + 2 * r, y: 80 + hh))
+                for (col, lw, dash) in [(Palette.outline.withAlphaComponent(0.5), 28.0, false), (SKColor(hex: 0xCFE3DC), 22.0, false), (SKColor(hex: 0xB0485A), 22.0, true)] {
+                    c.saveGState(); c.setLineCap(.butt)
+                    if dash { c.setLineDash(phase: 0, lengths: [20, 22]) }
+                    c.addPath(p); c.setStrokeColor(col.cgColor); c.setLineWidth(lw); c.strokePath(); c.restoreGState()
+                }
+            }
+            c.setFillColor(t.near.withAlphaComponent(0.8).cgColor); c.fill(CGRect(x: 0, y: 0, width: w, height: 124))
+        case "toyworks":
+            // Workshop wall: turning cogs, warm windows and shelves of toys.
+            for i in 0..<6 {
+                let x = CGFloat(i) * w / 6 + 100, y = CGFloat(300 + hash2(i, 1) * 180), r = CGFloat(46 + hash2(i, 2) * 34)
+                for k in 0..<10 {
+                    let a = CGFloat(k) * .pi / 5
+                    c.circle(CGPoint(x: x + cos(a) * r, y: y + sin(a) * r), r * 0.2, fill: t.mid, stroke: Palette.outline.withAlphaComponent(0.4), width: 3)
+                }
+                c.circle(CGPoint(x: x, y: y), r, fill: t.mid, stroke: Palette.outline.withAlphaComponent(0.4), width: 3)
+                c.circle(CGPoint(x: x, y: y), r * 0.35, fill: t.far, stroke: Palette.outline.withAlphaComponent(0.4), width: 3)
+            }
+            for i in 0..<5 {
+                let x = CGFloat(i) * w / 5 + 40
+                c.glow(CGPoint(x: x + 40, y: 220), 90, color: Palette.windowGlow, alpha: 0.35)
+                c.roundRect(CGRect(x: x, y: 180, width: 80, height: 84), 10, fill: Palette.windowGlow.withAlphaComponent(0.85), stroke: Palette.outline.withAlphaComponent(0.6), width: 4)
+                c.line(CGPoint(x: x + 40, y: 182), CGPoint(x: x + 40, y: 262), color: Palette.outline.withAlphaComponent(0.6), width: 4)
+                c.line(CGPoint(x: x + 2, y: 222), CGPoint(x: x + 78, y: 222), color: Palette.outline.withAlphaComponent(0.6), width: 4)
+                for k in 0..<3 {                // toy blocks on the shelf beside the window
+                    let col = [Palette.holly, Palette.gold, SKColor(hex: 0x5B7BE0)][(i + k) % 3].withAlphaComponent(0.8)
+                    c.roundRect(CGRect(x: x + 104 + CGFloat(k) * 38, y: 172, width: 32, height: 32), 5, fill: col, stroke: Palette.outline.withAlphaComponent(0.5), width: 3)
+                }
+                c.fill(CGRect(x: x + 96, y: 164, width: 124, height: 8))
+            }
+        case "ridge", "summit":
             for i in 0..<16 {
                 let x = CGFloat(i) * w / 16 + CGFloat(hash2(i, 1) * 40)
                 let s = CGFloat(0.7 + hash2(i, 2) * 0.6)

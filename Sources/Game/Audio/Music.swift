@@ -85,6 +85,8 @@ final class AudioSystem {
         case .bossHit: play(.bossHit)
         case .bossDefeated: play(.bossDefeat)
         case .shatter: play(.shatter)
+        case .bossSlam: play(.smash)
+        case .healed: play(.ornament)
         default: break
         }
     }

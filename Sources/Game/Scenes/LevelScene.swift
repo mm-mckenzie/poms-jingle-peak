@@ -25,6 +25,7 @@ final class LevelScene: GameScene {
     var presentNode: SKSpriteNode?
     var t = 0.0
     var snowLevel = 0.0
+    var shake = 0.0
 
     init(router: SceneRouter, id: String, def: LevelDefinition) {
         levelId = id
@@ -96,10 +97,16 @@ final class LevelScene: GameScene {
 
     override func tick(input: InputState, dt: Double) {
         t += dt
-        if input.pausePressed && completeTimer == nil { setPaused(!isPausedGame); return }
+        // The little pause button at the top (clicks arrive in scene coordinates).
+        var pauseClicked = false
+        if !isPausedGame, let c = click {
+            let q = cam.convert(c, from: self)
+            pauseClicked = hypot(q.x - HUD.pauseButton.x, q.y - HUD.pauseButton.y) < 30
+        }
+        if (input.pausePressed || pauseClicked) && completeTimer == nil { setPaused(!isPausedGame); return }
         if isPausedGame { (pauseOverlay as? PauseOverlay)?.tick(input: input, confirm: router.input.confirmPressed, back: router.input.backPressed); return }
-        if router.options.defeatBoss, victoryT == nil, t > 1.0, let d = session.actors.first(where: { $0 is OldDrift }) as? OldDrift, d.hits < 3 {
-            for _ in 0..<(3 - d.hits) { d.hit(world: session) }   // debug: --defeat-boss
+        if router.options.defeatBoss, victoryT == nil, t > 1.0, let d = session.actors.first(where: { $0 is OldDrift }) as? OldDrift, !d.isBeaten {
+            d.hits = OldDrift.maxHits - 1; d.hit(world: session)   // debug: --defeat-boss
             handle([.bossDefeated])   // hit() emitted outside step(), so deliver the event here
         }
         session.step(victoryT != nil ? victoryInput(dt: dt) : input, dt: dt)
@@ -126,6 +133,9 @@ final class LevelScene: GameScene {
             case .pom(.smashed): smashed.append(contentsOf: [])
             case .respawned:
                 for (id, n) in actorNodes where !session.actors.contains(where: { ObjectIdentifier($0) == id }) { n.removeFromParent(); actorNodes[id] = nil }
+            case .bossSlam: shake = 0.35
+            case .bossHit: shake = 0.25
+            case .healed: sparkleBurst(at: session.pom.body.box.center, color: Palette.candyRed)
             case .ornament, .collected: sparkleBurst(at: session.pom.body.box.center, color: Palette.gold)
             case .enemyDefeated: sparkleBurst(at: session.pom.body.box.center, color: .white)
             default: break
@@ -136,7 +146,7 @@ final class LevelScene: GameScene {
             var changed: [(Int, Int)] = []
             let old = tileLayer.map
             let pc = Int(session.pom.body.box.center.x / Tuning.tile), pr = Int(session.pom.body.box.center.y / Tuning.tile)
-            for c in (pc - 4)...(pc + 4) { for r in (pr - 4)...(pr + 4) where old.tile(c, r) != session.map.tile(c, r) { changed.append((c, r)) } }
+            for c in (pc - 4)...(pc + 4) { for r in (pr - 4)...(pr + 4) where old.tile(c, r) == .breakable && session.map.tile(c, r) == .empty { changed.append((c, r)) } }
             smashed = changed
             tileLayer.update(map: session.map, changed: smashed)
             for (c, r) in smashed { iceBurst(at: CGPoint(x: (Double(c) + 0.5) * Tuning.tile, y: (Double(r) + 0.5) * Tuning.tile)) }
@@ -146,22 +156,38 @@ final class LevelScene: GameScene {
     func syncVisuals(events: [PomEvent], dt: Double) {
         pomNode.sync(session.pom, events: events, dt: dt)
         pomNode.isHidden = session.pom.state == .dead && session.deathTimer != nil && Int(t * 10) % 2 == 0
+        let camX = cam.position.x
         for a in session.actors {
             let id = ObjectIdentifier(a)
             let n: SKNode
             if let existing = actorNodes[id] { n = existing } else { n = ActorViews.make(a); world.addChild(n); actorNodes[id] = n }
+            // Nothing to animate (or draw) well outside the view.
+            let far = a.kind != "avalanche" && (CGFloat(a.box.maxX) < camX - 1100 || CGFloat(a.box.minX) > camX + 1100)
+            n.isPaused = far
+            if far { n.isHidden = true; continue }
+            n.isHidden = false
             ActorViews.sync(n, a, t: t)
         }
-        for (i, r) in session.ropes.enumerated() { ropeNodes[i].sync(r, t: t) }
+        for (i, r) in session.ropes.enumerated() {
+            let far = abs(CGFloat(r.anchor.x) - camX) > 1300
+            ropeNodes[i].isHidden = far
+            if !far { ropeNodes[i].sync(r, t: t) }
+        }
         let bounds = CGSize(width: session.map.pixelWidth, height: session.map.pixelHeight)
         cam.position = camCtl.update(target: session.pom.body.box.center, facing: session.pom.facing,
                                      sled: session.pom.power == .rocketSled, bounds: bounds, dt: dt)
+        if shake > 0 {
+            shake = max(0, shake - dt)
+            cam.position.x += CGFloat(sin(t * 70) * 14 * shake / 0.35); cam.position.y += CGFloat(cos(t * 57) * 10 * shake / 0.35)
+        }
+        tileLayer.stream(camera: cam.position)
         backdrop.scroll(camera: cam.position)
         // Section snow (blizzards).
         var target = session.def.data.snow
         if let s = session.activeSection, let sn = session.def.data.sections[s].snow { target = sn }
         if abs(target - snowLevel) > 0.01 { snowLevel += (target - snowLevel) * min(1, dt * 1.5); Snow.setIntensity(snow, snowLevel) }
         hud.sync(session)
+        if let d = session.actors.first(where: { $0 is OldDrift }) as? OldDrift { hud.syncBoss(d) }
     }
 
     func sparkleBurst(at p: Vec2, color: SKColor) {

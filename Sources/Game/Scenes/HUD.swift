@@ -6,6 +6,9 @@ final class HUD: SKNode {
     var slots: [SKSpriteNode] = []
     let mintLabel = SKLabelNode(fontNamed: "Avenir-Black")
     let powerBadge = SKSpriteNode()
+    var bossPips: [SKSpriteNode] = []
+    /// Pause button position, in HUD (camera) coordinates.
+    static let pauseButton = CGPoint(x: 0, y: 320)
 
     static func heartTex(full: Bool) -> SKTexture {
         TextureCache.shared.texture("hud.heart\(full)", size: CGSize(width: 48, height: 44)) { c in
@@ -43,9 +46,25 @@ final class HUD: SKNode {
         powerBadge.size = CGSize(width: 72, height: 72)
         powerBadge.position = CGPoint(x: right - 190, y: top - 4)
         addChild(powerBadge)
+        let pause = TextureCache.shared.sprite("hud.pause", size: CGSize(width: 48, height: 48)) { c in
+            c.circle(CGPoint(x: 24, y: 24), 20, fill: Palette.navy.withAlphaComponent(0.7), width: 3)
+            for x in [16.0, 27] { c.roundRect(CGRect(x: x, y: 15, width: 6, height: 18), 2, fill: .white, width: 0) }
+        }
+        pause.position = HUD.pauseButton; pause.alpha = 0.8; addChild(pause)
         zPosition = 1000
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    /// Old Drift's health: one little storm cloud per hit he can still take.
+    func syncBoss(_ d: OldDrift) {
+        if bossPips.isEmpty {
+            for i in 0..<OldDrift.maxHits {
+                let p = SKSpriteNode(texture: EnemyArt.oldDrift(mood: 0), size: CGSize(width: 66, height: 52))
+                p.position = CGPoint(x: (CGFloat(i) - CGFloat(OldDrift.maxHits - 1) / 2) * 72, y: -320); addChild(p); bossPips.append(p)
+            }
+        }
+        for (i, p) in bossPips.enumerated() { p.alpha = i < OldDrift.maxHits - d.hits ? 1 : 0.2 }
+    }
 
     func sync(_ s: LevelSession) {
         for (i, h) in hearts.enumerated() { h.texture = HUD.heartTex(full: i < s.pom.hearts) }

@@ -56,6 +56,9 @@ final class SceneRouter {
         save.save()
     }
 
+    /// --click x,y@frame: a synthetic mouse click for automated checks.
+    func debugClick() -> CGPoint? { options.clicks.first { $0.frame == framesRendered }?.at }
+
     /// Called every frame; handles --screenshot/--frames.
     func frameRendered() {
         framesRendered += 1

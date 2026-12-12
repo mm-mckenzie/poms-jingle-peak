@@ -1,6 +1,7 @@
 import Foundation
 
 /// Prints a reachability report for every level in Resources/worlds.json.
+/// plus a play-through of its route by the Pathfinder. Usage: levelcheck Resources [level-id …]
 /// Exits 1 if any goal or Golden Ornament is unreachable.
 @main
 enum LevelCheck {
@@ -11,14 +12,22 @@ enum LevelCheck {
             print("LevelCheck: no worlds.json in \(dir.path), skipping"); exit(0)
         }
         var failed = false
-        for id in manifest.levelOrder {
+        let only = CommandLine.arguments.dropFirst(2)
+        for id in only.isEmpty ? manifest.levelOrder : Array(only) {
             do {
                 let def = try LevelLoader.load(id: id, dir: dir)
-                let r = Reachability.check(def)
                 let orn = def.data.actors.filter { $0.type == "goldenOrnament" }.count
-                let ornOK = r.unreachableOrnaments.isEmpty
-                print("\(id) goal:\(r.goalReachable ? "OK" : "UNREACHABLE") ornaments:\(ornOK ? "OK" : "MISSING \(r.unreachableOrnaments)")(\(orn - r.unreachableOrnaments.count)/\(orn)) peppermints:\(r.totalPeppermints - r.unreachablePeppermintCount)/\(r.totalPeppermints)")
-                if !r.goalReachable || !ornOK { failed = true }
+                if def.data.boss {
+                    let r = Reachability.check(def)
+                    print("\(id) boss arena, ornaments \(orn - r.unreachableOrnaments.count)/\(orn)")
+                    if !r.unreachableOrnaments.isEmpty { failed = true }
+                    continue
+                }
+                let p = Pathfinder.check(def), r = Reachability.check(def, checkpointsReachable: true)
+                print("\(id) \(p.complete ? "OK" : "FAILED"): \(def.map.width) columns, quickest route \(Int(p.seconds))s over \(p.legs.count) legs, ornaments \(orn - p.missedOrnaments.count)/\(orn), peppermints \(r.totalPeppermints - r.unreachablePeppermintCount)/\(r.totalPeppermints)")
+                for l in p.legs where l.seconds == nil { print("    BLOCKED between column \(Int(l.from)) and \(Int(l.to)): got as far as \(Int(l.furthest))") }
+                if !p.missedOrnaments.isEmpty { print("    ornaments out of reach: \(p.missedOrnaments)") }
+                if !p.complete { failed = true }
             } catch {
                 print("\(id) LOAD ERROR: \(error)"); failed = true
             }

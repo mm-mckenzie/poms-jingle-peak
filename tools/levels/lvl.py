@@ -47,6 +47,11 @@ class Level:
         self.mints(pts)
 
     def ornament(self, i, c, r): self.actor("goldenOrnament", c, r, index=i)
+    def bonus(self, c, r):
+        """A little diamond of peppermints: a reward for exploring."""
+        self.mints([(c - .7, r), (c + .7, r), (c, r + .7), (c, r - .7)])
+    def crop(self, w):
+        self.w = w; self.g = [row[:w] for row in self.g]
     def checkpoint(self, c, r): self.meta["checkpoints"].append([c, r])
     def rope(self, kind, c, r, length): self.meta["ropes"].append({"kind": kind, "at": [c, r], "length": length})
     def wind(self, c, r, w, h, lift=None):
