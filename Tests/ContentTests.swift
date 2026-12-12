@@ -35,6 +35,7 @@ func runContentTests() {
             let r = Reachability.check(def, checkpointsReachable: true), p = Pathfinder.check(def, mints: r.doubtful)
             for l in p.legs where l.seconds == nil { expect(false, "\(id) blocked between columns \(l.from) and \(l.to), furthest \(l.furthest)") }
             expect(p.missedOrnaments.isEmpty, "\(id) ornaments out of reach: \(p.missedOrnaments)")
+            expect(p.openGates.isEmpty, "\(id): gates at columns \(p.openGates) can be passed without their bells")
             // A couple of bonus peppermints may ask for a trick the ordinary route never needs.
             expect(p.missedMints.count <= 3, "\(id) peppermints out of reach: \(p.missedMints)")
             expect(p.seconds >= 78 && p.seconds <= 125, "\(id) quickest run \(p.seconds)s")

@@ -1,0 +1,73 @@
+import Foundation
+
+/// Who is talking in a cutscene.
+public enum Speaker: String { case pom = "Pom", nutmeg = "Nan Nutmeg", drift = "Old Drift" }
+
+/// Something that happens on stage as a line begins.
+public enum StageCue { case driftArrives, starGoesOut, driftSulks, driftStorms, driftLeaves, present }
+
+public struct StoryLine {
+    public let who: Speaker, text: String, cue: StageCue?
+    public init(_ who: Speaker, _ text: String, _ cue: StageCue? = nil) { self.who = who; self.text = text; self.cue = cue }
+}
+
+public struct Cutscene {
+    public let theme: String, music: String
+    public let lines: [StoryLine]
+    public init(theme: String, music: String, lines: [StoryLine]) { self.theme = theme; self.music = music; self.lines = lines }
+}
+
+/// The story, told when a world's first level or a boss fight starts. Keyed by level id: to give a new world or
+/// boss its own scene, add it here (a test checks that none is missing).
+public enum Story {
+    public static let scenes: [String: Cutscene] = [
+        "w1-1": Cutscene(theme: "village", music: "map", lines: [
+            .init(.nutmeg, "There you are, Pom! It's Christmas Eve, and every present is wrapped and ready."),
+            .init(.pom, "Then I'm off, Nan Nutmeg! When the last one reaches the great tree on the summit, Christmas begins!"),
+            .init(.drift, "Christmas, Christmas, CHRISTMAS! Every year, the same jolly racket!", .driftArrives),
+            .init(.nutmeg, "Old Drift! The storm cloud from the top of the mountain!"),
+            .init(.drift, "No star. No singing. This year, all you're getting is SNOW!", .starGoesOut),
+            .init(.pom, "The treetop star! He's blown it right out!", .driftLeaves),
+            .init(.nutmeg, "And his blizzard has buried every road. No sleigh will get through that."),
+            .init(.pom, "Then I'll go on foot, one chimney at a time. I'm a snowman. What's a little snow?"),
+            .init(.nutmeg, "Open the glowing gifts along the way. There's old magic in them, and you'll need it."),
+            .init(.pom, "Nan… why is he so cross with Christmas?"),
+            .init(.nutmeg, "Do you know, dear, I don't think anybody has ever asked him."),
+            .init(.pom, "Then I'll ask him myself. Hold on, everyone. Christmas is on its way up!"),
+        ]),
+        "w1-4": Cutscene(theme: "treetop", music: "map", lines: [
+            .init(.pom, "The great tree! I made it. Every chimney done, and just one present left…"),
+            .init(.drift, "YOU! I blew, I froze, I buried you in snow, and you STILL came all the way up here?", .driftArrives),
+            .init(.pom, "I had presents to deliver. And a question. Old Drift, why do you hate Christmas?"),
+            .init(.drift, "…Every year I float over your roofs and look in at the windows.", .driftSulks),
+            .init(.drift, "Everybody is laughing. Everybody has a present with their name on it. Everybody but me."),
+            .init(.pom, "Nobody has ever given you one? Not even once?"),
+            .init(.drift, "I DON'T WANT TO TALK ABOUT IT! If I can't have Christmas, then NOBODY can!", .driftStorms),
+            .init(.pom, "He's too upset to listen. I'll have to calm that storm down first."),
+            .init(.pom, "And then… I know exactly who this last present is for.", .present),
+        ]),
+    ]
+}
+
+/// Types the lines out one at a time and waits for the player after each.
+public struct StoryPlayer {
+    public static let lettersPerSecond = 42.0
+    public let story: Cutscene
+    public private(set) var index = 0
+    public private(set) var done = false
+    private var typed = 0.0
+    public init(_ story: Cutscene) { self.story = story; done = story.lines.isEmpty }
+    public var line: StoryLine { story.lines[index] }
+    /// Letters of the current line on show.
+    public var shown: Int { min(line.text.count, Int(typed)) }
+    public var lineFinished: Bool { shown == line.text.count }
+    public mutating func tick(_ dt: Double) { typed += dt * StoryPlayer.lettersPerSecond }
+    /// Finishes the line being typed, or moves on from a finished one.
+    public mutating func confirm() {
+        guard !done else { return }
+        if !lineFinished { typed = Double(line.text.count) }
+        else if index + 1 < story.lines.count { index += 1; typed = 0 }
+        else { done = true }
+    }
+    public mutating func skip() { done = true }
+}

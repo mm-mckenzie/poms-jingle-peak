@@ -1,0 +1,119 @@
+import SpriteKit
+
+/// Plays a conversation from Story, then starts the level. Enter / Space / Ⓐ / click: next. Esc / Menu / the button: skip.
+final class CutsceneScene: GameScene {
+    private let level: String
+    private var player: StoryPlayer
+    private let boss: Bool
+    private let pom = PomNode()
+    private var pomState = Pom(at: .zero)
+    private let nutmeg = StoryArt.nutmeg()
+    private let drift = SKSpriteNode(texture: EnemyArt.oldDrift(mood: 0), size: CGSize(width: 264, height: 209))
+    private let star = SKSpriteNode(texture: EnemyArt.treeStar(lit: true), size: CGSize(width: 70, height: 70))
+    private var snow: SKNode!
+    private let stage = SKNode()
+    private let words = SKLabelNode()
+    private var nameTag: SKNode?
+    private var next: SKNode!
+    private var cued = -1, t = 0.0, shake = 0.0
+    private static let floor: CGFloat = 236, skipAt = CGPoint(x: 1165, y: 672), driftHome = CGPoint(x: 960, y: 470)
+
+    init(router: SceneRouter, level: String, story: Cutscene) {
+        self.level = level; player = StoryPlayer(story)
+        boss = !story.lines.contains { $0.who == .nutmeg }
+        super.init(router: router)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func didMove(to view: SKView) {
+        backgroundColor = Palette.nightSky
+        addChild(stage)
+        let b = Backdrop(theme: Theme.named(player.story.theme)); b.position = CGPoint(x: 640, y: 360); b.scroll(camera: CGPoint(x: 400, y: 360)); stage.addChild(b)
+        snow = Snow.layers(intensity: 0.5, size: size); snow.zPosition = 30; addChild(snow)
+        let ground = StoryArt.snowGround(); ground.position = CGPoint(x: 640, y: 0); ground.zPosition = 10; stage.addChild(ground)
+        star.zPosition = 6
+        if boss {
+            star.texture = EnemyArt.treeStar(lit: false); star.size = CGSize(width: 130, height: 130); star.position = CGPoint(x: 560, y: 600)
+        } else {
+            let peak = StoryArt.farPeak(); peak.position = CGPoint(x: 560, y: 225); peak.zPosition = 5; stage.addChild(peak)
+            star.position = CGPoint(x: 560, y: 225 + 302)
+            nutmeg.position = CGPoint(x: 190, y: CutsceneScene.floor); nutmeg.zPosition = 12; stage.addChild(nutmeg)
+            for i in 0..<3 {
+                let g = PropArt.present(i); g.position = CGPoint(x: 60 + CGFloat(i % 2) * 34, y: CutsceneScene.floor + (i == 2 ? 70 : 24)); g.zPosition = 11 + CGFloat(i) * 0.1; stage.addChild(g)
+            }
+        }
+        stage.addChild(star)
+        let fx = SKNode(); fx.zPosition = 14; stage.addChild(fx)
+        pom.effectsLayer = fx; pom.setScale(1.5); pom.zPosition = 13; stage.addChild(pom)
+        pomState.body.onGround = true; pomState.facing = boss ? 1 : -1
+        drift.position = CGPoint(x: 1500, y: 700); drift.zPosition = 15; stage.addChild(drift)
+
+        let panel = UIArt.panel(CGSize(width: 1120, height: 190)); panel.position = CGPoint(x: 640, y: 112); panel.zPosition = 40; addChild(panel)
+        words.numberOfLines = 0; words.preferredMaxLayoutWidth = 1000; words.horizontalAlignmentMode = .left; words.verticalAlignmentMode = .top
+        words.position = CGPoint(x: 140, y: 160); words.zPosition = 41; addChild(words)
+        next = UIArt.label(router.input.hasController ? "Ⓐ Next" : "Enter: Next", size: 21, color: Palette.gold); next.position = CGPoint(x: 1095, y: 46); next.zPosition = 42; addChild(next)
+        let skip = UIArt.button(router.input.hasController ? "Skip (Menu)" : "Skip (Esc)", size: CGSize(width: 180, height: 50), fontSize: 23, color: Palette.navy)
+        skip.position = CutsceneScene.skipAt; skip.zPosition = 42; addChild(skip)
+        router.audio?.playMusic(player.story.music)
+        beginLine(); sync(dt: 0)
+    }
+
+    override func tick(input: InputState, dt: Double) {
+        guard !player.done else { return }
+        t += dt; player.tick(dt)
+        let skipClicked = click.map { abs($0.x - CutsceneScene.skipAt.x) < 90 && abs($0.y - CutsceneScene.skipAt.y) < 25 } ?? false
+        if input.pausePressed || skipClicked { player.skip() }
+        else if t > 0.3 && anyConfirm(input) { player.confirm() }
+        if player.done { router.audio?.play(.menuSelect); router.goLevel(level); return }
+        if player.index != cued { router.audio?.play(.menuMove); beginLine() }
+        sync(dt: dt)
+    }
+
+    private func beginLine() {
+        cued = player.index
+        let l = player.line
+        nameTag?.removeFromParent()
+        let color = [Speaker.pom: Palette.candyRed, .nutmeg: Palette.pine, .drift: Palette.cloudDark][l.who]!
+        let tag = UIArt.button(l.who.rawValue, size: CGSize(width: 210, height: 50), fontSize: 25, color: color)
+        tag.position = CGPoint(x: l.who == .drift ? 1010 : 250, y: 206); tag.zPosition = 43; addChild(tag); nameTag = tag
+        if l.cue == .driftArrives { pomState.facing = 1 }
+        else if l.who == .nutmeg { pomState.facing = -1 }
+        guard let cue = l.cue else { return }
+        func move(_ to: CGPoint, _ d: Double) -> SKAction { let a = SKAction.move(to: to, duration: d); a.timingMode = .easeInEaseOut; return a }
+        switch cue {
+        case .driftArrives:
+            drift.run(move(CutsceneScene.driftHome, 0.9)); router.audio?.play(.smash); shake = 0.35
+            Snow.setIntensity(snow, 1.2)
+        case .starGoesOut:
+            drift.run(.sequence([move(CGPoint(x: star.position.x + 170, y: star.position.y + 10), 0.7), .run { [weak self] in
+                guard let self else { return }
+                self.star.texture = EnemyArt.treeStar(lit: false); self.shake = 0.35; self.router.audio?.play(.shatter); Snow.setIntensity(self.snow, 2)
+            }]))
+        case .driftLeaves:
+            star.texture = EnemyArt.treeStar(lit: false); Snow.setIntensity(snow, 2)
+            drift.removeAllActions(); drift.run(move(CGPoint(x: 1500, y: 760), 1.1))
+        case .driftSulks: drift.texture = EnemyArt.oldDrift(mood: 1); Snow.setIntensity(snow, 0.4)
+        case .driftStorms: drift.texture = EnemyArt.oldDrift(mood: 0); Snow.setIntensity(snow, 2); shake = 0.5; router.audio?.play(.smash)
+        case .present:
+            let g = PropArt.present(1); g.setScale(0.1); g.position = CGPoint(x: 345, y: CutsceneScene.floor + 232); g.zPosition = 14; stage.addChild(g)
+            g.run(.sequence([.scale(to: 1.5, duration: 0.25), .scale(to: 1.25, duration: 0.15)])); router.audio?.play(.ornament)
+        }
+    }
+
+    private func sync(dt: Double) {
+        let l = player.line
+        pom.sync(pomState, events: [], dt: dt)
+        func bob(_ who: Speaker) -> CGFloat { l.who == who && !player.lineFinished ? abs(CGFloat(sin(t * 11))) * 9 : 0 }
+        pom.position = CGPoint(x: boss ? 330 : 400, y: CutsceneScene.floor + bob(.pom))
+        nutmeg.position.y = CutsceneScene.floor + bob(.nutmeg)
+        drift.anchorPoint.y = 0.5 - CGFloat(sin(t * 2)) * 0.03 - bob(.drift) / 209
+        shake = max(0, shake - dt)
+        stage.position = CGPoint(x: CGFloat(sin(t * 70)) * 12 * CGFloat(shake), y: CGFloat(cos(t * 57)) * 12 * CGFloat(shake))
+        next.isHidden = !player.lineFinished
+        // The whole line is laid out from the start (the rest unseen), so words never jump to the next row.
+        let s = NSMutableAttributedString(string: l.text, attributes: [.font: NSFont(name: "Avenir-Heavy", size: 30) ?? .boldSystemFont(ofSize: 30), .foregroundColor: SKColor.white])
+        let seen = String(l.text.prefix(player.shown)).utf16.count
+        s.addAttribute(.foregroundColor, value: SKColor.clear, range: NSRange(location: seen, length: s.length - seen))
+        words.attributedText = s
+    }
+}

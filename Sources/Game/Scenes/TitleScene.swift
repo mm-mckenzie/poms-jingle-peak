@@ -61,28 +61,6 @@ final class TitleScene: GameScene {
         if corner.tick(click: click) { return }
         if anyConfirm(input) {
             router.audio?.play(.menuSelect)
-            if router.save.data.seenIntro { router.goMap() } else { router.show(IntroScene(router: router)) }
-        }
-    }
-}
-
-final class IntroScene: GameScene {
-    static let text = "It's Christmas Eve on Jingle Peak! Pom is carrying the village's presents to the top of the mountain… but grumpy Old Drift has blown up a blizzard. Bring Christmas to the summit!"
-
-    override func didMove(to view: SKView) {
-        backgroundColor = Palette.nightSky
-        addMenuBackdrop(to: self, theme: "ridge")
-        let p = UIArt.panel(CGSize(width: 900, height: 420)); p.position = CGPoint(x: 640, y: 380); p.zPosition = 10; addChild(p)
-        let tx = UIArt.paragraph(IntroScene.text, size: 34, width: 780); tx.position = CGPoint(x: 640, y: 400); tx.zPosition = 11; addChild(tx)
-        let go = UIArt.label("Enter, Ⓐ or click", size: 30, color: Palette.gold); go.position = CGPoint(x: 640, y: 210); go.zPosition = 11; addChild(go)
-        let drift = SKSpriteNode(texture: EnemyArt.oldDrift(mood: 0), size: CGSize(width: 180, height: 142)); drift.position = CGPoint(x: 1090, y: 600); drift.zPosition = 12
-        drift.run(.repeatForever(.sequence([.moveBy(x: -20, y: 8, duration: 1.4), .moveBy(x: 20, y: -8, duration: 1.4)])))
-        addChild(drift)
-    }
-    override func tick(input: InputState, dt: Double) {
-        if anyConfirm(input) {
-            router.save.data.seenIntro = true; router.save.save()
-            router.audio?.play(.menuSelect)
             router.goMap()
         }
     }

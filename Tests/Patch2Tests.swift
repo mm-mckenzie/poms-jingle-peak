@@ -127,6 +127,8 @@ func runPatch2Tests() {
         expect(!Pathfinder.check(def(g, gateRows: flat), maxNodes: 60_000).complete, "a gate with no bell never opens")
         let r = Pathfinder.check(def(g + #",{"type":"bell","at":[12,5],"props":{"id":1}}"#, gateRows: flat))
         expect(r.complete && r.legs.count == 2, "ring the bell, then walk through")
+        let low = Pathfinder.check(def(g.replacingOccurrences(of: "16", with: "2") + #",{"type":"bell","at":[12,5],"props":{"id":1}}"#, gateRows: flat))
+        expect(low.openGates == [30] && !low.complete, "a gate he can hop over makes its bell pointless")
     }
 
     // ── Updater ──
@@ -137,7 +139,7 @@ func runPatch2Tests() {
         expect(!WhatsNew.shouldGreet(staged: nil, current: "1.1.4", greeted: ""), "installed by hand")
         expect(!WhatsNew.shouldGreet(staged: "1.1.5", current: "1.1.4", greeted: ""), "downloaded but not installed yet")
         let old = try JSONDecoder().decode(SaveData.self, from: Data(#"{"version":1,"levels":{},"seenIntro":true}"#.utf8))
-        expect(old.greetedVersion == "" && old.seenIntro, "saves from before this still load")
+        expect(old.greetedVersion == "", "saves from before this still load")
     }
     test("testWhatsNewIsWrittenForThisRelease") {
         let plist = NSDictionary(contentsOfFile: "Resources/Info.plist")!

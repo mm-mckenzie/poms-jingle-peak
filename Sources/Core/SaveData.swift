@@ -31,7 +31,6 @@ public struct SaveData: Codable, Equatable {
     public var version = SaveData.currentVersion
     public var levels: [String: LevelRecord] = [:]
     public var settings = Settings()
-    public var seenIntro = false
     /// The last version whose "you've been updated" card was closed.
     public var greetedVersion = ""
 
@@ -41,7 +40,6 @@ public struct SaveData: Codable, Equatable {
         version = try c.decodeIfPresent(Int.self, forKey: .version) ?? SaveData.currentVersion
         levels = try c.decodeIfPresent([String: LevelRecord].self, forKey: .levels) ?? [:]
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
-        seenIntro = try c.decodeIfPresent(Bool.self, forKey: .seenIntro) ?? false
         greetedVersion = try c.decodeIfPresent(String.self, forKey: .greetedVersion) ?? ""
     }
 }

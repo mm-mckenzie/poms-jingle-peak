@@ -49,7 +49,7 @@ final class SceneRouter {
         if let l = options.level { goLevel(l) }
         else if options.scene == "map" { goMap() }
         else if options.scene == "tester" { goTestPanel() }
-        else if options.scene == "intro" { show(IntroScene(router: self)) }
+        else if let id = options.scene, id.hasPrefix("story-") { startLevel(String(id.dropFirst(6))) }
         else if options.scene == "ending" { goEnding() }
         else if options.scene == "results" { show(ResultsScene(router: self, result: LevelResult(levelId: "w1-1", name: "Gingerbread Village", peppermints: 97, totalPeppermints: 120, ornaments: [0, 2], time: 154, boss: false))) }
         else { goTitle() }
@@ -102,6 +102,10 @@ final class SceneRouter {
 }
 
 extension SceneRouter {
+    /// From the map: the first level of a world and every boss open with a cutscene, then the level begins.
+    func startLevel(_ id: String) {
+        if let story = Story.scenes[id] { lastLevelPlayed = id; show(CutsceneScene(router: self, level: id, story: story)) } else { goLevel(id) }
+    }
     func goLevel(_ id: String) {
         do {
             let def = try LevelLoader.load(id: id, dir: resources)

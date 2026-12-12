@@ -93,7 +93,7 @@ final class MapScene: GameScene {
             abs(p.x - points[i].x - 15) < 62 && p.y > points[i].y - 22 && p.y < points[i].y + 112 && router.save.isUnlocked(ids[i], manifest: m)
         }
     }
-    func play() { router.audio?.play(.menuSelect); router.goLevel(ids[index]) }
+    func play() { router.audio?.play(.menuSelect); router.startLevel(ids[index]) }
 
     override func tick(input: InputState, dt: Double) {
         if corner.tick(click: click) { return }

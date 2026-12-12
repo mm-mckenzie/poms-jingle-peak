@@ -16,7 +16,11 @@ enum Pathfinder {
         var missedMints: [[Double]] = []
         var legs: [Leg] = []
         var missedOrnaments: [Int] = []
-        var complete: Bool { legs.allSatisfy { $0.seconds != nil } && missedOrnaments.isEmpty }
+        /// Columns of gates he can get past without ringing their bells.
+        var openGates: [Int] = []
+        /// Stops the route visits although leaving them out is at least 4 s quicker: (column, seconds saved).
+        var detours: [(Int, Double)] = []
+        var complete: Bool { legs.allSatisfy { $0.seconds != nil } && missedOrnaments.isEmpty && openGates.isEmpty }
         var seconds: Double { legs.compactMap(\.seconds).reduce(0, +) }
     }
     struct Key: Hashable { let a: Int32, b: Int32, c: Int32, d: Int32 }
@@ -71,6 +75,21 @@ enum Pathfinder {
             let (secs, far) = leg(from: a, to: target, data: data, map: map, props: props, ropes: ropes, maxNodes: maxNodes, route: { path = $0 })
             return Leg(from: points[i].at[0], to: points[i + 1].at[0], seconds: secs, furthest: far / Tuning.tile, path: path)
         }
+        // A bell only matters if its gate really is in the way: try to get past with every gate shut.
+        var shut = openMap
+        for g in gates { g.setTiles(&shut, .solid) }
+        let past = spread(gates.count) { i -> Bool in
+            let g = gates[i], from = saves.last { $0[0] < Double(g.col) }!
+            let beyond = AABB(x: Double(g.col + 6) * Tuning.tile, y: 0, w: 2 * Tuning.tile, h: Double(map.height + 10) * Tuning.tile)
+            return leg(from: LevelSession.tileToPx(from), to: beyond, data: data, map: shut, props: props, ropes: ropes, maxNodes: maxNodes, route: { if ProcessInfo.processInfo.environment["ROOMS"] != nil { print("past gate \(g.col):", $0.filter(\.held).map { "\(Int($0.x)),\(Int($0.y.rounded()))" }.joined(separator: " ")) } }).0 != nil
+        }
+        rep.openGates = zip(gates, past).filter { $1 }.map { $0.0.col }
+        // Likewise for checkpoints the signs lead to but the way on doesn't need.
+        let quick = spread(max(0, points.count - 2)) { i -> Double? in
+            guard points[i + 1].bell == nil, points[i].bell == nil, let a = rep.legs[i].seconds, let b = rep.legs[i + 1].seconds else { return nil }
+            return leg(from: LevelSession.tileToPx(points[i].at), to: box(points[i + 2]), data: data, map: mapFor(i + 1), props: props, ropes: ropes, maxNodes: maxNodes).0.map { a + b - $0 }
+        }
+        rep.detours = quick.enumerated().compactMap { i, s in s.flatMap { $0 >= 4 ? (Int(points[i + 1].at[0]), $0) : nil } }
         /// Can he get there from one of the last few checkpoints before it?
         func reachable(_ box: AABB, _ at: [Double], tries: Int, nodes: Int) -> Bool {
             saves.filter { $0[0] <= at[0] + 12 }.suffix(tries).reversed().contains { leg(from: LevelSession.tileToPx($0), to: box, data: data, map: openMap, props: props, ropes: ropes, maxNodes: nodes).0 != nil }
@@ -114,6 +133,8 @@ enum Pathfinder {
                 }
                 defer { i = j; last = d }
                 if d == 0 && last == 0 || d == last && d != 0 && (out.last.map { hypot($0[0] - p[i].x, $0[1] - p[i].y) < 9 } ?? false) { continue }
+                // Nearly the same way as the sign he has just passed: it would only be clutter.
+                if let o = out.last, hypot(o[0] - p[i].x, o[1] - p[i].y) < 14, [0, 1, 7].contains((d - Int(o[2]) + 8) % 8) { continue }
                 if Pathfinder.power(def.data, p[i].x * Tuning.tile) == .rocketSled { continue }
                 let c = Int(p[i].x), base = Int(p[i].y.rounded())
                 // Never on the far side of a ceiling: everything between his feet and the sign must be open.

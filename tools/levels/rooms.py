@@ -12,8 +12,9 @@ ALL = set()
 
 TILES = "#=I^B><"
 
-def draw(c, art, enter, exit, bell=0, orn=None, dark=False, extra=None):
-    """Stamp `art` at the cursor. `enter`/`exit`: picture row (0 = bottom) Pom stands on at the left/right edge."""
+def draw(c, art, enter, exit, bell=0, orn=None, dark=False, extra=None, cap=False):
+    """Stamp `art` at the cursor. `enter`/`exit`: picture row (0 = bottom) Pom stands on at the left/right edge.
+    `cap`: walls that touch the top of the picture carry on to the top of the world, so nobody can hop over them."""
     rows = [r.rstrip() for r in art.strip("\n").split("\n")][::-1]
     w = max(map(len, rows)); L = c.L; x, y = c.x, c.h - enter
     assert y >= 0, f"room at column {x} sinks below the world ({y})"
@@ -52,6 +53,9 @@ def draw(c, art, enter, exit, bell=0, orn=None, dark=False, extra=None):
                 while at(r + n, k) == "G": n += 1
                 L.actor("gate", X, Y, id=bell, h=n)
             else: raise ValueError(f"unknown symbol {ch!r}")
+    if cap:
+        for k in range(w):
+            if at(len(rows) - 1, k) == "#": L.fill(x + k, x + k, y + len(rows), L.h - 1, "#")
     assert not orns, "ornament index given but no O in the picture"
     if dark: L.dark(x, x + w)
     if extra: extra(L, x, y)
