@@ -22,6 +22,8 @@ public final class LevelSession: ActorWorld {
     public private(set) var jumpHeld = false
     public var deathTimer: Double?
     public var isBoss: Bool { def.data.boss }
+    /// Level testing only.
+    public var invincible = false { didSet { pom.invincible = invincible } }
 
     var accumulator = 0.0
     var runtimeSpawned: [ObjectIdentifier] = []
@@ -54,6 +56,15 @@ public final class LevelSession: ActorWorld {
     /// Tile coords (column center, row bottom) to pixels.
     public static func tileToPx(_ t: [Double]) -> Vec2 {
         Vec2(x: ((t.first ?? 0) + 0.5) * Tuning.tile, y: (t.count > 1 ? t[1] : 0) * Tuning.tile)
+    }
+
+    /// Level testing: start at a checkpoint, with every bell behind it already rung.
+    public func begin(atCheckpoint i: Int) {
+        guard def.data.checkpoints.indices.contains(i) else { return }
+        let p = LevelSession.tileToPx(def.data.checkpoints[i])
+        pom = Pom(at: p); pom.invincible = invincible; lastCheckpoint = p
+        for a in actors where a is Bell && a.box.center.x < p.x { (a as! Bell).ring(self) }
+        events.removeAll()
     }
 
     // MARK: ActorWorld
@@ -170,7 +181,7 @@ public final class LevelSession: ActorWorld {
         }
 
         // Falling out of the world.
-        if pom.isAlive && pom.body.box.maxY < -2 * Tuning.tile { pom.kill(); emit(.pom(.died)) }
+        if pom.isAlive && pom.body.box.maxY < -2 * Tuning.tile { pom.kill(fell: true); emit(.pom(.died)) }
         if !pom.isAlive && deathTimer == nil { deathTimer = LevelSession.respawnDelay }
     }
 
@@ -189,7 +200,7 @@ public final class LevelSession: ActorWorld {
 
     func respawn() {
         deathTimer = nil
-        pom = Pom(at: lastCheckpoint)
+        pom = Pom(at: lastCheckpoint); pom.invincible = invincible
         if let s = activeSection { pom.power = sectionPower ?? def.data.sections[s].power }
         actors.removeAll { runtimeSpawned.contains(ObjectIdentifier($0)) }
         runtimeSpawned.removeAll()

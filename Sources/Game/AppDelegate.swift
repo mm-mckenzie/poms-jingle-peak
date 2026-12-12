@@ -26,6 +26,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         router.start()
     }
 
+    func applicationWillTerminate(_ n: Notification) {
+        guard let r = router, case .ready = r.updater.state else { return }
+        if UpdateFeed.installsOnQuit(autoUpdate: r.save.data.settings.autoUpdate, ready: true) { r.updater.install(relaunch: false) }
+    }
+
+    /// The menu item: always answers, even when Auto Update is off.
+    @objc func checkForUpdates(_ sender: Any?) {
+        guard let r = router else { return }
+        if let level = r.view.scene as? LevelScene, level.completeTimer == nil, level.victoryT == nil { level.setPaused(true) }
+        r.updater.check { [weak r] in
+            guard let r else { return }
+            let a = NSAlert()
+            var act: (() -> Void)?
+            switch r.updater.state {
+            case .ready(let v):
+                a.messageText = "Version \(v) is ready"; a.informativeText = "The game will close, update and open again. Your progress is kept; a level in progress starts over."
+                a.addButton(withTitle: "Update and Restart"); a.addButton(withTitle: "Later"); act = { r.updater.install(relaunch: true) }
+            case .manual(let v):
+                a.messageText = "Version \(v) is out"; a.informativeText = "This copy can't replace itself. Move the game to your Applications folder, or download the new version by hand."
+                a.addButton(withTitle: "Open Download Page"); a.addButton(withTitle: "Later"); act = { r.updater.openDownloadPage() }
+            case .failed(let why): a.messageText = "The update didn't work"; a.informativeText = why + " You can keep playing and try again later."
+            case .checking, .downloading: a.messageText = "Still getting the update"; a.informativeText = "It will be ready in a moment."
+            case .upToDate, .idle: a.messageText = "You have the newest version"; a.informativeText = "Pom's Jingle Peak \(Updater.currentVersion)"
+            }
+            if a.runModal() == .alertFirstButtonReturn { act?() }
+        }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
 
     func windowDidEnterFullScreen(_ n: Notification) { router?.fullscreenChanged(true) }
@@ -36,6 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let appItem = NSMenuItem(); main.addItem(appItem)
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "About Pom's Jingle Peak", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        let up = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates(_:)), keyEquivalent: ""); up.target = self
+        appMenu.addItem(up)
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Hide Pom's Jingle Peak", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())

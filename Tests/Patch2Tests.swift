@@ -180,4 +180,30 @@ func runPatch2Tests() {
         let s = try JSONDecoder().decode(SaveData.self, from: Data(#"{"settings":{"music":0.5}}"#.utf8))
         expect(s.settings.autoUpdate)
     }
+
+    // ── Level testing (the hidden panel) ──
+    test("testInvinciblePomIsNeverHurtButStillFallsOutOfTheWorld") {
+        let s = level("", rows: chasm); var p = InputState()
+        s.invincible = true
+        expect(!s.pom.hurt(), "shrugs off hits"); s.pom.kill()
+        expect(s.pom.isAlive && s.pom.hearts == Tuning.maxHearts, "and crushers")
+        s.pom = Pom(at: Vec2(x: 30 * T, y: 3 * T)); s.invincible = true
+        let ev = sessRun(s, sec(4), held(), prev: &p)
+        expect(ev.contains(.respawned), "a pit still sends him back")
+        expect(!s.pom.hurt(), "still invincible after a respawn")
+    }
+    test("testStartingAtACheckpointRingsTheBellsBehindIt") {
+        let s = level(#"{"type":"bell","at":[5,4],"props":{"id":1}},{"type":"gate","at":[30,1],"props":{"id":1,"h":4}},{"type":"bell","at":[35,4],"props":{"id":2}},{"type":"gate","at":[40,1],"props":{"id":2,"h":4}}"#, extra: #","checkpoints":[[8,1],[20,1]]"#)
+        var p = InputState(); s.begin(atCheckpoint: 1); sessRun(s, 5, held(), prev: &p)
+        expectClose(s.pom.body.box.center.x, 20.5 * T, tol: 1); expectClose(s.lastCheckpoint.x, 20.5 * T, tol: 1)
+        let gates = s.actors.compactMap { $0 as? Gate }
+        expect(gates[0].open, "its bell is behind him"); expect(!gates[1].open, "this bell is still ahead")
+        s.begin(atCheckpoint: 99)   // no such checkpoint: stay put
+        expectClose(s.lastCheckpoint.x, 20.5 * T, tol: 1)
+    }
+    test("testUpdatesInstallOnQuitOnlyWhenWanted") {
+        expect(UpdateFeed.installsOnQuit(autoUpdate: true, ready: true))
+        expect(!UpdateFeed.installsOnQuit(autoUpdate: false, ready: true), "switched off after the download")
+        expect(!UpdateFeed.installsOnQuit(autoUpdate: true, ready: false))
+    }
 }

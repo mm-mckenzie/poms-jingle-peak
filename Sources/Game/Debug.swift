@@ -14,6 +14,9 @@ struct DebugOptions {
     var keys: [(code: UInt16, frame: Int)] = []
     var bossHits: Int?
     var clicks: [(at: CGPoint, frame: Int)] = []
+    var allowUpdates = false
+    /// Scripted runs never look for updates (unless --allow-updates says so).
+    var isAutomated: Bool { screenshot != nil || level != nil || scene != nil || !inputScript.isEmpty || !keys.isEmpty || !clicks.isEmpty }
 
     static func parse(_ args: [String]) -> DebugOptions {
         var o = DebugOptions()
@@ -26,6 +29,7 @@ struct DebugOptions {
             case "--screenshot": o.screenshot = next; i += 1
             case "--frames": o.frames = Int(next ?? "") ?? 60; i += 1
             case "--scene": o.scene = next; i += 1
+            case "--allow-updates": o.allowUpdates = true
             case "--autoplay": o.autoplay = true
             case "--defeat-boss": o.defeatBoss = true
             case "--key":     // "0@60": a real key-down/key-up event (macOS key code) on that frame

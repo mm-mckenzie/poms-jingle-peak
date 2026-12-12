@@ -56,6 +56,8 @@ public enum UpdateFeed {
         appPath.hasSuffix(".app") && !appPath.hasPrefix("/Volumes/") && !appPath.contains("/AppTranslocation/")
     }
 
+    public static func installsOnQuit(autoUpdate: Bool, ready: Bool) -> Bool { autoUpdate && ready }
+
     /// $1 pid to wait for, $2 new app, $3 installed app, $4 "1" to reopen the game.
     /// The old copy is only removed once the new one is in place; if anything fails it is put back.
     public static let installScript = """

@@ -3,6 +3,7 @@ import SpriteKit
 /// Plays one level: steps the LevelSession and draws it.
 final class LevelScene: GameScene {
     let levelId: String
+    let test: TestRun?
     let session: LevelSession
     let theme: Theme
     let world = SKNode()
@@ -30,14 +31,18 @@ final class LevelScene: GameScene {
     var darkness: SKSpriteNode?
     var trackNode = SKNode()
 
-    init(router: SceneRouter, id: String, def: LevelDefinition) {
-        levelId = id
+    init(router: SceneRouter, id: String, def: LevelDefinition, test: TestRun? = nil) {
+        levelId = id; self.test = test
         session = LevelSession(def: def)
         theme = Theme.named(def.data.theme)
         super.init(router: router)
         if let a = router.options.startAt, a.count == 2 {
             let p = LevelSession.tileToPx(a)
             session.pom = Pom(at: p); session.lastCheckpoint = p
+        }
+        if let test {
+            session.invincible = test.invincible
+            if let c = test.checkpoint { session.begin(atCheckpoint: c) }
         }
         if let h = router.options.bossHits { (session.actors.first { $0 is OldDrift } as? OldDrift)?.hits = h }
     }
@@ -268,6 +273,7 @@ final class LevelScene: GameScene {
     }
 
     func finish() {
+        if test != nil { router.goTestPanel(); return }      // testing never counts as progress
         let result = LevelResult(levelId: levelId, name: session.def.data.name, peppermints: session.peppermints,
                                  totalPeppermints: session.totalPeppermints, ornaments: session.ornaments, time: session.time,
                                  boss: session.isBoss)

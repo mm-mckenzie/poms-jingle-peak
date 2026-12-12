@@ -29,8 +29,13 @@ final class SceneRouter {
 
     var audio: AudioSystem?
     var lastLevelPlayed: String?
+    let updater = Updater()
+    /// The level-testing panel only exists on a Mac whose save folder holds a file called "tester".
+    var isTester: Bool { FileManager.default.fileExists(atPath: save.dir.appendingPathComponent("tester").path) }
+    var testChoice = TestRun()
 
     func start() {
+        if save.data.settings.autoUpdate && (!options.isAutomated || options.allowUpdates) { updater.check() }
         // Owned by the router, not a scene, so a restart can't clear it: pause whatever level is showing.
         let pauseLevel: () -> Void = { [weak self] in
             if let level = self?.view.scene as? LevelScene, level.completeTimer == nil, level.victoryT == nil { level.setPaused(true) }
@@ -39,6 +44,7 @@ final class SceneRouter {
         input.onFocusLost = pauseLevel
         if let l = options.level { goLevel(l) }
         else if options.scene == "map" { goMap() }
+        else if options.scene == "tester" { goTestPanel() }
         else if options.scene == "intro" { show(IntroScene(router: self)) }
         else if options.scene == "ending" { goEnding() }
         else if options.scene == "results" { show(ResultsScene(router: self, result: LevelResult(levelId: "w1-1", name: "Gingerbread Village", peppermints: 97, totalPeppermints: 120, ornaments: [0, 2], time: 154, boss: false))) }
@@ -92,6 +98,12 @@ extension SceneRouter {
             goTitle()
         }
     }
+    /// Plays a level for testing: nothing about it is remembered.
+    func goTestRun(_ run: TestRun) {
+        guard isTester, let def = try? LevelLoader.load(id: run.level, dir: resources) else { goTitle(); return }
+        show(LevelScene(router: self, id: run.level, def: def, test: run))
+    }
+    func goTestPanel() { if isTester { show(TestPanelScene(router: self)) } else { goTitle() } }
     func goResults(_ r: LevelResult) {
         save.recordClear(level: r.levelId, ornaments: r.ornaments, peppermints: r.peppermints)
         show(ResultsScene(router: self, result: r))

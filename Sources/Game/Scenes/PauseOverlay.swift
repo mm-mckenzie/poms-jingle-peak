@@ -10,7 +10,7 @@ final class PauseOverlay: SKNode {
 
     init(scene: LevelScene) {
         level = scene
-        mainMenu = MenuNode(items: ["Resume", "Restart Level", "Controls", "Settings", "Quit to Map"])
+        mainMenu = MenuNode(items: ["Resume", "Restart Level", "Controls", "Settings", scene.test == nil ? "Quit to Map" : "Quit to Test Panel"])
         super.init()
         let dim = SKSpriteNode(color: SKColor.black.withAlphaComponent(0.55), size: CGSize(width: 1400, height: 800)); addChild(dim)
         addChild(panel)
@@ -33,10 +33,10 @@ final class PauseOverlay: SKNode {
                 router.audio?.play(.menuSelect)
                 switch mainMenu.selected {
                 case 0: level.setPaused(false)
-                case 1: router.goLevel(level.levelId)
+                case 1: if let t = level.test { router.goTestRun(t) } else { router.goLevel(level.levelId) }
                 case 2: showControls()
                 case 3: showSettings()
-                default: router.goMap()
+                default: if level.test != nil { router.goTestPanel() } else { router.goMap() }
                 }
             }
         case 1:
@@ -62,6 +62,7 @@ final class PauseOverlay: SKNode {
                     router.audio?.play(.peppermint)
                 case 2:
                     if h != 0 || confirm || input.jumpPressed { router.window.toggleFullScreen(nil) }
+                case 3: router.save.data.settings.autoUpdate.toggle()
                 default:
                     if confirm || input.jumpPressed { closeSub(); return }
                 }
@@ -75,7 +76,7 @@ final class PauseOverlay: SKNode {
     func settingsItems() -> [String] {
         guard let s = level?.router.save.data.settings else { return [] }
         let fs = level?.router.window.styleMask.contains(.fullScreen) ?? s.fullscreen
-        return ["Music  ◀ \(Int((s.music * 100).rounded()))% ▶", "Sound  ◀ \(Int((s.sfx * 100).rounded()))% ▶", "Full Screen: \(fs ? "On" : "Off")", "Back"]
+        return ["Music  ◀ \(Int((s.music * 100).rounded()))% ▶", "Sound  ◀ \(Int((s.sfx * 100).rounded()))% ▶", "Full Screen: \(fs ? "On" : "Off")", "Auto Update: \(s.autoUpdate ? "On" : "Off")", "Back"]
     }
 
     func showSettings() {

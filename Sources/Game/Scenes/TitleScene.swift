@@ -4,6 +4,7 @@ final class TitleScene: GameScene {
     let pom = PomNode()
     var pomState = Pom(at: Vec2(x: 640, y: 96))
     var prompt: SKNode!
+    var corner: CornerButtons!
     var t = 0.0
 
     override func didMove(to view: SKView) {
@@ -22,6 +23,7 @@ final class TitleScene: GameScene {
         prompt.position = CGPoint(x: size.width / 2, y: 96); prompt.zPosition = 30
         addChild(prompt)
         pomState.body.onGround = true
+        corner = CornerButtons(router: router, autoUpdateSwitch: true); addChild(corner)
         router.audio?.playMusic("title")
     }
 
@@ -31,6 +33,7 @@ final class TitleScene: GameScene {
         pom.position = CGPoint(x: 1060, y: 150)
         // Pulse by size: fading an outlined label lets its dark outline show through the letters.
         prompt.setScale(CGFloat(1 + 0.04 * sin(t * 3)))
+        if corner.tick(click: click) { return }
         if anyConfirm(input) {
             router.audio?.play(.menuSelect)
             if router.save.data.seenIntro { router.goMap() } else { router.show(IntroScene(router: router)) }

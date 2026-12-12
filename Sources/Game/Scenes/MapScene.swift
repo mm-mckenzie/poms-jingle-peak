@@ -10,6 +10,7 @@ final class MapScene: GameScene {
     var nameLabel: SKNode?
     var lastAxis: Int?      // nil until the first tick: a key still held from the last screen doesn't move Pom
     var mapPos: CGPoint?
+    var corner: CornerButtons!
 
     override func didMove(to view: SKView) {
         backgroundColor = Palette.nightSky
@@ -68,6 +69,7 @@ final class MapScene: GameScene {
         hint.position = CGPoint(x: 640, y: 30); hint.zPosition = 20; addChild(hint)
         let back = UIArt.button("Title", size: CGSize(width: 130, height: 50), fontSize: 24)
         back.position = MapScene.backButton; back.zPosition = 20; addChild(back)
+        corner = CornerButtons(router: router, autoUpdateSwitch: false); addChild(corner)
         updateName()
         router.audio?.playMusic("map")
     }
@@ -94,6 +96,7 @@ final class MapScene: GameScene {
     func play() { router.audio?.play(.menuSelect); router.goLevel(ids[index]) }
 
     override func tick(input: InputState, dt: Double) {
+        if corner.tick(click: click) { return }
         if !points.isEmpty {
             let target = points[index]
             pom.sync(pomState, events: [], dt: dt)

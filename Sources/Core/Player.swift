@@ -21,6 +21,8 @@ public struct Pom {
     public var hearts: Int = Tuning.maxHearts
     public var invuln: Double = 0
     public var power: PowerKind? = nil
+    /// Level testing only: nothing but falling out of the world can stop him.
+    var invincible = false
     public var puffUsed = false
     public var whipTimer: Double = 0
     public var gliding = false
@@ -57,7 +59,7 @@ public struct Pom {
     /// Returns false while invulnerable or dead.
     @discardableResult
     public mutating func hurt() -> Bool {
-        guard invuln <= 0, state != .dead, flight == nil else { return false }
+        guard invuln <= 0, state != .dead, flight == nil, !invincible else { return false }
         hearts -= 1
         invuln = Tuning.invuln
         pending.append(.hurt)
@@ -74,8 +76,8 @@ public struct Pom {
     }
 
     /// Instant death (pits, avalanche).
-    public mutating func kill() {
-        guard state != .dead else { return }
+    public mutating func kill(fell: Bool = false) {
+        guard state != .dead, fell || !invincible else { return }
         hearts = 0; state = .dead; body.vel = .zero
         pending.append(.died)
     }
