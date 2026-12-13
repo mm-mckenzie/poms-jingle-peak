@@ -96,9 +96,25 @@ public final class SaveStore {
     }
 
     public func isUnlocked(_ id: String, manifest: WorldManifest) -> Bool {
-        let order = manifest.levelOrder
-        guard let i = order.firstIndex(of: id) else { return false }
-        if i == 0 || data.levels[id]?.cleared == true { return true }
-        return data.levels[order[i - 1]]?.cleared == true
+        guard let (w, l) = manifest.place(of: id) else { return false }
+        if data.levels[id]?.cleared == true { return true }
+        if l > 0 { return isCleared(manifest.worlds[w].levels[l - 1].id) }
+        // A world opens when the story world before it is finished; the tutorial never holds anything up.
+        guard !manifest.worlds[w].isTutorial, let before = manifest.worlds[..<w].last(where: { !$0.isTutorial }) else { return true }
+        return before.levels.last.map { isCleared($0.id) } ?? true
+    }
+    func isCleared(_ id: String) -> Bool { data.levels[id]?.cleared == true }
+    public func isOpen(world w: Int, manifest: WorldManifest) -> Bool {
+        manifest.worlds.indices.contains(w) && manifest.worlds[w].levels.first.map { isUnlocked($0.id, manifest: manifest) } ?? false
+    }
+    /// The world to show on the map when the game has just started: where the player got to last, or the one after
+    /// it if that is finished. Somebody new starts at the tutorial.
+    public func homeWorld(_ m: WorldManifest) -> Int {
+        guard let w = m.worlds.lastIndex(where: { $0.levels.contains { isCleared($0.id) } }) else { return 0 }
+        return worldAfter(w, m)
+    }
+    /// The next world once this one is finished, otherwise this one.
+    public func worldAfter(_ w: Int, _ m: WorldManifest) -> Int {
+        m.worlds[w].levels.allSatisfy { isCleared($0.id) } && isOpen(world: w + 1, manifest: m) ? w + 1 : w
     }
 }

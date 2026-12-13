@@ -82,7 +82,7 @@ func runContentTests() {
 
     test("testW1_4LoadsWithBoss") {
         let manifest = try LevelLoader.manifest(dir: dir)
-        expect(manifest.levelOrder == worldOne, "all seven levels listed in order")
+        expect(manifest.worlds.first { !$0.isTutorial }!.levels.map(\.id) == worldOne, "all seven levels listed in order")
         let def = try LevelLoader.load(id: "w1-4", dir: dir)
         expect(def.data.boss, "w1-4 is a boss level")
         expect(def.data.actors.filter { $0.type == "oldDrift" }.count == 1, "exactly one Old Drift")
@@ -134,7 +134,7 @@ func runContentTests() {
     }
 
     /// A simple bot (hold right, jump before any pit or step) must survive every Rocket Sled dash, avalanches included.
-    for id in worldOne {
+    for id in worldOne + ["w0-4"] {
         test("testSledDashes_\(id)") {
             let def = try LevelLoader.load(id: id, dir: dir)
             for g in def.data.actors where g.type == "powerupGift" && (g.props?["power"] ?? 0) >= 1 {

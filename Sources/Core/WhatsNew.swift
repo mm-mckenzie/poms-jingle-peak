@@ -1,11 +1,11 @@
 /// The "you've been updated" card. Rewrite `name` and `lines` for every release (a test checks `version`).
 public enum WhatsNew {
-    public static let version = "1.1.5"
-    public static let name = "1.1 Patch 5"
+    public static let version = "1.1.6"
+    public static let name = "1.1 Patch 6"
     public static let lines = [
-        "Story cutscenes when you start the first level and the boss (Esc skips them)",
-        "Bells and rooms you could walk past are now part of the way forward",
-        "Far fewer arrow signs, so the ones that are left matter",
+        "Snowman School: five tutorial levels where Nan Nutmeg teaches you everything",
+        "Switch worlds on the map with ↑ ↓, or click the arrows at the bottom",
+        "Updates now get a big popup as soon as the game finds one",
     ]
 
     /// True on the first start after the updater swapped the game. `staged` is the version of the copy it prepared

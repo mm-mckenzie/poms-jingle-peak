@@ -1,9 +1,12 @@
 import Foundation
 
-/// Big rolling snowball thrown by Old Drift. Whip it, roll into it or stomp it to send it flying back at him.
+/// Whoever throws giant snowballs, and takes a hit when one comes back.
+public protocol SnowballTarget: Actor { func hit(world: ActorWorld) }
+
+/// Big rolling snowball. Whip it, roll into it or stomp it to send it flying back at whoever threw it.
 public final class GiantSnowball: Actor {
     override public class var size: (w: Double, h: Double) { (96, 96) }
-    public weak var owner: OldDrift?
+    public weak var owner: SnowballTarget?
     public var returning = false
     override public var isEnemy: Bool { true }
     override public var stompable: Bool { false }
@@ -48,7 +51,7 @@ public final class GiantSnowball: Actor {
 
 /// Old Drift, the sulky storm-cloud spirit. Five quick phases, one hit each, built from two lessons:
 /// bounce his snowball back, and bonk him while he's dizzy from a belly-flop.
-public final class OldDrift: Actor {
+public final class OldDrift: Actor, SnowballTarget {
     override public class var size: (w: Double, h: Double) { (192, 144) }
     public static let maxHits = 5
     public enum Attack: Equatable { case icicles, snowball, swoop }

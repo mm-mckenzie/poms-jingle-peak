@@ -13,7 +13,7 @@ public final class Popper: Actor {
 }
 
 /// Village bell: touch or whip it. Every bell with a gate's id must ring before that gate opens.
-public final class Bell: Actor {
+public class Bell: Actor {
     override public class var size: (w: Double, h: Double) { (52, 64) }
     public var rung = false
     func ring(_ world: ActorWorld) { guard !rung else { return }; rung = true; world.emit(.bell(Int(props["id"] ?? 0))) }

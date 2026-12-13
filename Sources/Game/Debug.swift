@@ -17,6 +17,8 @@ struct DebugOptions {
     var clicks: [(at: CGPoint, frame: Int)] = []
     var allowUpdates = false
     var showUpdated = false
+    var showUpdate: String?    // pretend an update is "getting" or "ready"
+    var noLessons = false
     var offscreen = false  // draw without a window (works while the screen is locked)
     var tour: String?      // folder for a picture of the level at every checkpoint
     var tourShift = 0.0    // …taken this many tiles further on
@@ -38,6 +40,8 @@ struct DebugOptions {
             case "--tour": o.tour = next; i += 1
             case "--tour-shift": o.tourShift = Double(next ?? "") ?? 0; i += 1
             case "--show-updated": o.showUpdated = true
+            case "--show-update": o.showUpdate = next; i += 1
+            case "--no-lessons": o.noLessons = true
             case "--allow-updates": o.allowUpdates = true
             case "--autoplay": o.autoplay = true
             case "--defeat-boss": o.defeatBoss = true

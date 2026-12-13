@@ -139,6 +139,7 @@ public enum ActorRegistry {
         register("popper", Popper.self)
         register("bell", Bell.self)
         register("gate", Gate.self)
+        register("snowLauncher", SnowLauncher.self)
         register("slush", Slush.self)
         register("penguin", Penguin.self)
     }

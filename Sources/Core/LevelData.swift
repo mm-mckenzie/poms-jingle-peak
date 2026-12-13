@@ -37,9 +37,11 @@ public struct LevelData: Codable {
     public var boss: Bool
     /// Column ranges where the lights are out and Pom carries a lantern.
     public var dark: [[Double]]
+    /// Tutorial levels only.
+    public var lessons: [Lesson]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, theme, music, snow, start, goal, checkpoints, actors, ropes, sections, boss, dark
+        case id, name, theme, music, snow, start, goal, checkpoints, actors, ropes, sections, boss, dark, lessons
     }
 
     public init(from decoder: Decoder) throws {
@@ -57,16 +59,27 @@ public struct LevelData: Codable {
         sections = try c.decodeIfPresent([Section].self, forKey: .sections) ?? []
         boss = try c.decodeIfPresent(Bool.self, forKey: .boss) ?? false
         dark = try c.decodeIfPresent([[Double]].self, forKey: .dark) ?? []
+        lessons = try c.decodeIfPresent([Lesson].self, forKey: .lessons) ?? []
     }
 }
 
 public struct WorldManifest: Codable {
     public struct Level: Codable { public let id: String; public let map: [Double] }
-    public struct World: Codable { public let id: String; public let name: String; public let levels: [Level] }
+    public struct World: Codable {
+        public let id: String; public let name: String; public let levels: [Level]
+        /// Always open, and never in the way of the worlds after it.
+        public var tutorial: Bool?
+        public var isTutorial: Bool { tutorial == true }
+    }
     public let worlds: [World]
 
     /// All level ids in play order.
     public var levelOrder: [String] { worlds.flatMap { $0.levels.map(\.id) } }
+    /// Which world a level belongs to, and its place in it.
+    public func place(of id: String) -> (world: Int, level: Int)? {
+        for (w, world) in worlds.enumerated() { if let l = world.levels.firstIndex(where: { $0.id == id }) { return (w, l) } }
+        return nil
+    }
 }
 
 public struct LevelDefinition {

@@ -42,7 +42,7 @@ final class Prompt: SKNode {
         until = t + 2
     }
 
-    func sync(_ s: LevelSession, t: Double, pad: Bool) {
+    func sync(_ s: LevelSession, t: Double, pad: Bool, lesson: Lesson? = nil) {
         if let p = s.pom.power {
             until = nil
             show("power.\(p.rawValue)", title: Prompt.name(p), help: p == .gustScarf ? "Jump again in mid-air, then hold Jump to glide" : "It drives itself! Just jump the gaps", color: Prompt.color(p), hasBar: true)
@@ -60,7 +60,9 @@ final class Prompt: SKNode {
             return
         }
         if let u = until, t < u { return }
-        until = nil; isHidden = true; shownKey = ""
+        until = nil
+        if let l = lesson, !s.completed { show("lesson.\(l.title).\(pad)", title: l.title, help: Lesson.fill(l.hint, pad: pad), color: Palette.gold, hasBar: false); return }
+        isHidden = true; shownKey = ""
     }
 }
 

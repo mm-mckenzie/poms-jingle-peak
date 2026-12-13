@@ -417,6 +417,18 @@ enum EnemyArt {
             c.poly([CGPoint(x: 45, y: 94), CGPoint(x: 28, y: 104), CGPoint(x: 28, y: 84)], fill: Palette.candyRed, width: 2.5); c.poly([CGPoint(x: 45, y: 94), CGPoint(x: 62, y: 104), CGPoint(x: 62, y: 84)], fill: Palette.candyRed, width: 2.5)
         }
     }
+    /// Nan's practice snow cannon, pointing left.
+    static func snowLauncher() -> SKTexture {
+        TextureCache.shared.texture("e.snowLauncher", size: CGSize(width: 150, height: 130)) { c in
+            c.roundRect(CGRect(x: 52, y: 12, width: 86, height: 40), 10, fill: Palette.wood)
+            c.poly([CGPoint(x: 10, y: 28), CGPoint(x: 10, y: 108), CGPoint(x: 70, y: 96), CGPoint(x: 70, y: 40)], fill: Palette.ice)
+            c.roundRect(CGRect(x: 60, y: 34, width: 76, height: 72), 26, fill: Palette.candyRed)
+            c.roundRect(CGRect(x: 92, y: 36, width: 14, height: 68), 4, fill: Palette.scarfWhite, width: 3)
+            c.roundRect(CGRect(x: 3, y: 22, width: 18, height: 92), 8, fill: Palette.scarfWhite)
+            for x in [70.0, 120] { c.circle(CGPoint(x: x, y: 18), 15, fill: Palette.gold); c.circle(CGPoint(x: x, y: 18), 5, fill: Palette.wood, width: 2) }
+            c.circle(CGPoint(x: 98, y: 112), 13, fill: Palette.snowWhite)
+        }
+    }
     static func gate(_ h: Int) -> SKTexture {
         let H = CGFloat(h) * 64
         return tc.texture("pk.gate\(h)", size: CGSize(width: 72, height: H)) { c in

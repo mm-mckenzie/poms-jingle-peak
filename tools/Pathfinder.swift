@@ -40,7 +40,7 @@ enum Pathfinder {
         let others = data.actors.compactMap { ActorRegistry.make(kind: $0.type, at: $0.at, props: $0.props) }
         props.poppers = others.compactMap { $0 as? Popper }; props.platforms = others.compactMap { $0 as? Platform }
         let gates = others.compactMap { $0 as? Gate }
-        let bells = data.actors.filter { $0.type == "bell" }
+        let bells = data.actors.filter { $0.type == "bell" || $0.type == "snowLauncher" }
         let ropes = data.ropes.compactMap { Rope(spec: $0) }
 
         struct Stop { let at: [Double]; let kind: String; var bell: Double? = nil }
@@ -158,7 +158,7 @@ enum Pathfinder {
         func i(_ x: Double, _ y: Double = 0, jump: Bool = false, roll: Bool = false) -> InputState {
             var s = InputState(); s.moveX = x; s.moveY = y; s.jumpHeld = jump; s.rollHeld = roll; return s
         }
-        return [i(1), i(1, jump: true), i(1, roll: true), i(-1), i(-1, jump: true), i(0, jump: true), i(0), i(0, 1), i(0, -1), i(1, 1)]
+        return [i(1), i(1, jump: true), i(1, roll: true), i(-1), i(-1, jump: true), i(0, jump: true), i(0), i(0, 1), i(0, -1), i(1, 1), i(0, -1, jump: true)]
     }()
 
     static func leg(from: Vec2, to target: AABB, data: LevelData, map: TileMap, props: Props, ropes: [Rope], maxNodes: Int, route: (([Spot]) -> Void)? = nil) -> (Double?, Double) {
@@ -198,10 +198,12 @@ enum Pathfinder {
             let aboard = n.pom.flight != nil
             for act in actions {
                 if aboard && act.moveY != 0 || aboard && act.rollHeld || aboard && act.jumpHeld && act.moveX != 0 { continue }   // in a cannon: just choose where to steer next, or bail out with Jump
+                let drop = act.moveY < 0 && act.jumpHeld       // down through a candy-cane platform
+                if drop { guard case .normal = n.pom.state, n.pom.body.onGround, n.pom.body.groundTile == .oneWay, !n.input.jumpHeld else { continue } }
                 switch n.pom.state {
                 case .climbing: if act.rollHeld { continue }
                 case .swinging: if act.rollHeld || act.moveY != 0 { continue }
-                default: if act.moveY != 0 || (act.rollHeld && !n.pom.body.onGround) { continue }
+                default: if act.moveY != 0 && !drop || (act.rollHeld && !n.pom.body.onGround) { continue }
                 }
                 if n.pom.isRolling && act.jumpHeld { continue }
                 var m = n; var prev = n.input; var ok = true, reached = false

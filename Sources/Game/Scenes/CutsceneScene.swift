@@ -12,7 +12,7 @@ final class CutsceneScene: GameScene {
     private let star = SKSpriteNode(texture: EnemyArt.treeStar(lit: true), size: CGSize(width: 70, height: 70))
     private var snow: SKNode!
     private let stage = SKNode()
-    private let words = SKLabelNode()
+    private let words = TalkText(width: 1000)
     private var nameTag: SKNode?
     private var next: SKNode!
     private var cued = -1, t = 0.0, shake = 0.0
@@ -49,7 +49,6 @@ final class CutsceneScene: GameScene {
         drift.position = CGPoint(x: 1500, y: 700); drift.zPosition = 15; stage.addChild(drift)
 
         let panel = UIArt.panel(CGSize(width: 1120, height: 190)); panel.position = CGPoint(x: 640, y: 112); panel.zPosition = 40; addChild(panel)
-        words.numberOfLines = 0; words.preferredMaxLayoutWidth = 1000; words.horizontalAlignmentMode = .left; words.verticalAlignmentMode = .top
         words.position = CGPoint(x: 140, y: 160); words.zPosition = 41; addChild(words)
         next = UIArt.label(router.input.hasController ? "Ⓐ Next" : "Enter: Next", size: 21, color: Palette.gold); next.position = CGPoint(x: 1095, y: 46); next.zPosition = 42; addChild(next)
         let skip = UIArt.button(router.input.hasController ? "Skip (Menu)" : "Skip (Esc)", size: CGSize(width: 180, height: 50), fontSize: 23, color: Palette.navy)
@@ -73,8 +72,7 @@ final class CutsceneScene: GameScene {
         cued = player.index
         let l = player.line
         nameTag?.removeFromParent()
-        let color = [Speaker.pom: Palette.candyRed, .nutmeg: Palette.pine, .drift: Palette.cloudDark][l.who]!
-        let tag = UIArt.button(l.who.rawValue, size: CGSize(width: 210, height: 50), fontSize: 25, color: color)
+        let tag = TalkText.nameTag(l.who)
         tag.position = CGPoint(x: l.who == .drift ? 1010 : 250, y: 206); tag.zPosition = 43; addChild(tag); nameTag = tag
         if l.cue == .driftArrives { pomState.facing = 1 }
         else if l.who == .nutmeg { pomState.facing = -1 }
@@ -110,10 +108,6 @@ final class CutsceneScene: GameScene {
         shake = max(0, shake - dt)
         stage.position = CGPoint(x: CGFloat(sin(t * 70)) * 12 * CGFloat(shake), y: CGFloat(cos(t * 57)) * 12 * CGFloat(shake))
         next.isHidden = !player.lineFinished
-        // The whole line is laid out from the start (the rest unseen), so words never jump to the next row.
-        let s = NSMutableAttributedString(string: l.text, attributes: [.font: NSFont(name: "Avenir-Heavy", size: 30) ?? .boldSystemFont(ofSize: 30), .foregroundColor: SKColor.white])
-        let seen = String(l.text.prefix(player.shown)).utf16.count
-        s.addAttribute(.foregroundColor, value: SKColor.clear, range: NSRange(location: seen, length: s.length - seen))
-        words.attributedText = s
+        words.show(l.text, letters: player.shown)
     }
 }

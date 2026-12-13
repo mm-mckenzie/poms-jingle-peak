@@ -21,6 +21,16 @@ public struct Cutscene {
 /// boss its own scene, add it here (a test checks that none is missing).
 public enum Story {
     public static let scenes: [String: Cutscene] = [
+        "w0-1": Cutscene(theme: "village", music: "map", lines: [
+            .init(.nutmeg, "Pom! There you are. Tomorrow is Christmas Eve, and you've got a whole mountain of presents to deliver."),
+            .init(.pom, "I know, Nan Nutmeg! I can't wait! There's just one little problem…"),
+            .init(.nutmeg, "Oh dear. What is it?"),
+            .init(.pom, "I was only built this morning. I don't know how to do ANYTHING."),
+            .init(.nutmeg, "Ha! Then it's a good thing I run the Snowman School. Every snowman on Jingle Peak has learned from me."),
+            .init(.nutmeg, "I'll be waiting along the way. Whenever you reach me, I'll show you something new, and then you can try it."),
+            .init(.pom, "Running, jumping, all of it?"),
+            .init(.nutmeg, "All of it, dear. Hat on, scarf tight. Class begins!"),
+        ]),
         "w1-1": Cutscene(theme: "village", music: "map", lines: [
             .init(.nutmeg, "There you are, Pom! It's Christmas Eve, and every present is wrapped and ready."),
             .init(.pom, "Then I'm off, Nan Nutmeg! When the last one reaches the great tree on the summit, Christmas begins!"),

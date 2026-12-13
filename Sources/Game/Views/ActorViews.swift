@@ -58,6 +58,7 @@ enum ActorViews {
         case "toyTrain": n.addChild(sprite(EnemyArt.train(CGFloat(a.box.w)), CGSize(width: a.box.w + 96, height: 120)))
         case "popper": let s = sprite(EnemyArt.popper(), CGSize(width: 130, height: 90), anchorY: 0.5); s.anchorPoint.x = 0.4; n.addChild(s)
         case "bell": n.addChild(sprite(EnemyArt.bell(rung: false), CGSize(width: 90, height: 116)))
+        case "snowLauncher": n.addChild(sprite(EnemyArt.snowLauncher(), CGSize(width: 150, height: 130)))
         case "gate":
             let g = a as! Gate; let h = g.height
             n.addChild(sprite(EnemyArt.gate(h), CGSize(width: 72, height: CGFloat(h) * 64)))
@@ -126,6 +127,11 @@ enum ActorViews {
             default: s.setScale(1); s.zRotation = 0; s.colorBlendFactor = 0
             }
             if let stars = n.childNode(withName: "stars") { stars.isHidden = !d.isDizzy; stars.position.x = CGFloat(sin(t * 5) * 14) }
+        case "snowLauncher":
+            let c = a as! SnowLauncher
+            n.position = CGPoint(x: b.center.x, y: b.minY)
+            s.xScale = 1 + 0.14 * CGFloat(c.puff); s.yScale = 1 - 0.1 * CGFloat(c.puff)
+            s.zRotation = c.rung ? -0.16 : 0; s.color = Palette.outline; s.colorBlendFactor = c.rung ? 0.45 : 0      // out of action
         case "marshmallow":
             n.position = CGPoint(x: b.center.x, y: b.minY - 2)
             let q = (a as! Marshmallow).squash, k = q < 0.5 ? cos(q * 25) * (0.5 - q) * 0.7 : 0

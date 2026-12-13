@@ -32,10 +32,14 @@ final class LevelScene: GameScene {
     var trackNode = SKNode()
     let cues = BossCues()
     var lastPower: PowerKind?
+    var lessons: LessonPlan
+    var lessonPanel: LessonPanel?
+    var nans: [SKNode] = []
 
     init(router: SceneRouter, id: String, def: LevelDefinition, test: TestRun? = nil) {
         levelId = id; self.test = test
         session = LevelSession(def: def)
+        lessons = LessonPlan(def.data.lessons)
         theme = Theme.named(def.data.theme)
         super.init(router: router)
         if let a = router.options.startAt, a.count == 2 {
@@ -66,10 +70,15 @@ final class LevelScene: GameScene {
         for a in session.def.data.actors { avoid.insert(Int(a.at[0])) }
         for c in session.def.data.checkpoints { avoid.insert(Int(c[0])) }
         avoid.insert(Int(session.def.data.goal[0])); avoid.insert(Int(session.def.data.start[0]))
+        for l in lessons.lessons { for c in 0...Int(Lesson.nanAhead) + 1 { avoid.insert(Int(l.at[0]) + c) } }
         world.addChild(PropArt.decorate(map: session.map, theme: theme, avoid: avoid))
         drawTracks()
         world.addChild(Guides.arrows(session.def)); world.addChild(Guides.powerEnds(session))
         if session.isBoss { world.addChild(cues) }
+        for l in lessons.lessons {
+            let n = StoryArt.nutmeg(); n.setScale(0.72); n.xScale = -0.72; n.zPosition = 9
+            n.position = CGPoint(x: (l.at[0] + Lesson.nanAhead + 0.5) * Tuning.tile, y: l.at[1] * Tuning.tile); world.addChild(n); nans.append(n)
+        }
         for r in session.ropes { let n = RopeNode(rope: r); world.addChild(n); ropeNodes.append(n) }
         effects.zPosition = 40; world.addChild(effects)
         pomNode.effectsLayer = effects; pomNode.zPosition = 30
@@ -111,6 +120,15 @@ final class LevelScene: GameScene {
 
     override func tick(input: InputState, dt: Double) {
         t += dt
+        if let p = lessonPanel, !isPausedGame {      // Esc skips the lesson here instead of pausing
+            let over = p.tick(confirm: anyConfirm(input), skip: input.pausePressed, click: click.map { cam.convert($0, from: self) }, dt: dt, audio: router.audio)
+            if over { p.removeFromParent(); lessonPanel = nil }
+            hud.prompt.isHidden = !over
+            var still = session.pom; still.body.vel = .zero; pomNode.sync(still, events: [], dt: dt)      // he stands and listens
+            let n = nans[lessons.next - 1]
+            n.position.y = lessons.lessons[lessons.next - 1].at[1] * Tuning.tile + (p.speaking == .nutmeg ? abs(CGFloat(sin(t * 11))) * 7 : 0)
+            return
+        }
         // The little pause button at the top (clicks arrive in scene coordinates).
         var pauseClicked = false
         if !isPausedGame, let c = click {
@@ -128,6 +146,11 @@ final class LevelScene: GameScene {
         handle(ev)
         let pomEvents = ev.compactMap { e -> PomEvent? in if case .pom(let p) = e { return p }; return nil }
         syncVisuals(events: pomEvents, dt: dt)
+        if !router.options.noLessons, completeTimer == nil, let l = lessons.due(session.pom) {
+            let p = LessonPanel(l, pad: router.input.hasController); cam.addChild(p); lessonPanel = p
+            hud.prompt.isHidden = true; router.audio?.play(.menuMove)
+            return
+        }
         if let ct = completeTimer {
             completeTimer = ct - dt
             if completeTimer! <= 0 { completeTimer = nil; finish() }
@@ -209,7 +232,7 @@ final class LevelScene: GameScene {
         hud.sync(session)
         if let d = session.actors.first(where: { $0 is OldDrift }) as? OldDrift { hud.syncBoss(d); cues.sync(session, d, t: t) }
         if let p = session.pom.power { lastPower = p }
-        hud.prompt.sync(session, t: t, pad: router.input.hasController)
+        hud.prompt.sync(session, t: t, pad: router.input.hasController, lesson: lessons.current)
     }
 
     /// Cables behind gondolas and dotted trails for stars and trains, so their routes can be read ahead of time.

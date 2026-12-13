@@ -20,10 +20,10 @@ final class TestPanelScene: GameScene {
         addMenuBackdrop(to: self, theme: "toyworks")
         let p = UIArt.panel(CGSize(width: 940, height: 560)); p.position = CGPoint(x: 640, y: 370); p.zPosition = 10; addChild(p)
         let title = UIArt.label("Test Panel", size: 56, color: Palette.gold); title.position = CGPoint(x: 640, y: 580); title.zPosition = 11; addChild(title)
-        for l in router.manifest?.worlds.first?.levels ?? [] {
+        for w in router.manifest?.worlds ?? [] { for (i, l) in w.levels.enumerated() {
             guard let d = try? LevelLoader.load(id: l.id, dir: router.resources) else { continue }
-            ids.append(l.id); names.append(d.data.name); checkpoints.append(d.data.checkpoints.count)
-        }
+            ids.append(l.id); names.append("\(w.isTutorial ? "School " : "")\(i + 1). \(d.data.name)"); checkpoints.append(d.data.checkpoints.count)
+        } }
         list = MenuNode(items: rows(), fontSize: 36, spacing: 70)
         list.position = CGPoint(x: 640, y: 490); list.zPosition = 11; list.audio = router.audio; addChild(list)
         let hint = UIArt.label("← → change    Enter or click to choose    Test runs never change your progress", size: 22)
@@ -36,7 +36,7 @@ final class TestPanelScene: GameScene {
     private func rows() -> [String] {
         let c = router.testChoice
         let start = c.checkpoint.map { "Checkpoint \($0 + 1) of \(checkpoints[index])" } ?? "Beginning"
-        return ["◀ \(index + 1). \(names.isEmpty ? "" : names[index]) ▶", "Start: ◀ \(start) ▶", "Invincible: \(c.invincible ? "On" : "Off")", "Play", "Back to Title"]
+        return ["◀ \(names.isEmpty ? "" : names[index]) ▶", "Start: ◀ \(start) ▶", "Invincible: \(c.invincible ? "On" : "Off")", "Play", "Back to Title"]
     }
 
     private func change(_ row: Int, by d: Int) {

@@ -48,6 +48,14 @@ def run(n, foes="", mints=True, cocoa=False):
         if cocoa: c.L.actor("cocoa", s + n - 3, c.h)
     return f
 
+def teach(title, hint, *lines):
+    """Nan Nutmeg is waiting: the game pauses for her lesson (tutorial levels). Lines starting "P:" are Pom's."""
+    def f(c):
+        s = c.g(11)
+        said = [dict(who="Pom" if t.startswith("P:") else "Nan Nutmeg", text=t[2:].strip() if t.startswith("P:") else t) for t in lines]
+        c.L.meta.setdefault("lessons", []).append(dict(at=[s + 2, c.h], title=title, hint=hint, lines=said))
+    return f
+
 def slide(holes=3, w=3, land=5, foes=""):
     """Ice with spike trenches."""
     def f(c):

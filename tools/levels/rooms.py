@@ -4,6 +4,7 @@ Tiles:  # solid  = candy-cane platform  I ice  ^ spikes  B ice wall  > < conveyo
 Things: o peppermint  g h f n p enemies (gift, hedgehog, fruitcake, nutcracker, penguin)  b bat  U cocoa
         O ornament  M marshmallow  c crumbling step  i icicle (hangs from the tile above)  C checkpoint
         |  climbing rope (a column of them)   S!!  swinging lights (S at the top)   K bell   G gate (a column)
+        W warning sign   L practice snow cannon (counts as a bell)
 Columns are filled solid below the picture wherever its bottom row is solid."""
 import os
 from course import Course, FOES
@@ -35,6 +36,8 @@ def draw(c, art, enter, exit, bell=0, orn=None, dark=False, extra=None, cap=Fals
             elif ch in FOES: L.actor(FOES[ch], X, Y)
             elif ch == "p": L.actor("penguin", X, Y)
             elif ch == "b": L.actor("jingleBat", X, Y)
+            elif ch == "W": L.actor("sign", X, Y)
+            elif ch == "L": L.actor("snowLauncher", X, Y, id=bell, hits=2)
             elif ch == "U": L.actor("cocoa", X, Y)
             elif ch == "O": L.ornament(orns.pop(0), X, Y + .5)
             elif ch == "M": L.actor("marshmallow", X, Y)

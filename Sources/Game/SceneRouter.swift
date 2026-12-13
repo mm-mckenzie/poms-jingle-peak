@@ -35,6 +35,10 @@ final class SceneRouter {
     var testChoice = TestRun()
     /// The updater has just swapped the game: say so on the title screen.
     var justUpdated = false
+    /// The "new update" popup has been answered since the game started.
+    var updateAnnounced = false
+    /// The world the map shows; nil until it has been opened.
+    var mapWorld: Int?
 
     func start() {
         // Before checking again, which tidies away the evidence.
@@ -124,6 +128,10 @@ extension SceneRouter {
     func goTestPanel() { if isTester { show(TestPanelScene(router: self)) } else { goTitle() } }
     func goResults(_ r: LevelResult) {
         save.recordClear(level: r.levelId, ornaments: r.ornaments, peppermints: r.peppermints)
+        // Finishing a world's last level moves the map on to the next world.
+        if let m = manifest, let (w, l) = m.place(of: r.levelId) {
+            mapWorld = l == m.worlds[w].levels.count - 1 ? save.worldAfter(w, m) : w
+        }
         show(ResultsScene(router: self, result: r))
     }
     func goMap() { show(MapScene(router: self)) }
