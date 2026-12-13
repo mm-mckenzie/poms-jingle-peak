@@ -67,7 +67,7 @@ public struct WorldManifest: Codable {
     public struct Level: Codable { public let id: String; public let map: [Double] }
     public struct World: Codable {
         public let id: String; public let name: String; public let levels: [Level]
-        /// Always open, and never in the way of the worlds after it.
+        /// Fully optional: every level is open from the start, and no other world waits for it.
         public var tutorial: Bool?
         public var isTutorial: Bool { tutorial == true }
     }

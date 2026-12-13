@@ -97,10 +97,10 @@ public final class SaveStore {
 
     public func isUnlocked(_ id: String, manifest: WorldManifest) -> Bool {
         guard let (w, l) = manifest.place(of: id) else { return false }
-        if data.levels[id]?.cleared == true { return true }
+        if manifest.worlds[w].isTutorial || isCleared(id) { return true }      // lessons can be taken in any order, or not at all
         if l > 0 { return isCleared(manifest.worlds[w].levels[l - 1].id) }
         // A world opens when the story world before it is finished; the tutorial never holds anything up.
-        guard !manifest.worlds[w].isTutorial, let before = manifest.worlds[..<w].last(where: { !$0.isTutorial }) else { return true }
+        guard let before = manifest.worlds[..<w].last(where: { !$0.isTutorial }) else { return true }
         return before.levels.last.map { isCleared($0.id) } ?? true
     }
     func isCleared(_ id: String) -> Bool { data.levels[id]?.cleared == true }
@@ -116,5 +116,14 @@ public final class SaveStore {
     /// The next world once this one is finished, otherwise this one.
     public func worldAfter(_ w: Int, _ m: WorldManifest) -> Int {
         m.worlds[w].levels.allSatisfy { isCleared($0.id) } && isOpen(world: w + 1, manifest: m) ? w + 1 : w
+    }
+}
+
+extension SaveStore {
+    /// The level the map points at when a world is shown: the next lesson in the tutorial, elsewhere the furthest open level.
+    public func startLevel(world w: Int, manifest m: WorldManifest) -> Int {
+        let ids = m.worlds[w].levels.map(\.id)
+        if m.worlds[w].isTutorial { return ids.firstIndex { !isCleared($0) } ?? max(0, ids.count - 1) }
+        return ids.lastIndex { isUnlocked($0, manifest: m) } ?? 0
     }
 }

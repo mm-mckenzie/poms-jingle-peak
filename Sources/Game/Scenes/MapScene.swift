@@ -73,8 +73,7 @@ final class MapScene: GameScene {
             orn.position = CGPoint(x: points[i].x + 62, y: points[i].y + 20); orn.zPosition = 4
             if unlocked(i) { land.addChild(orn) }
         }
-        // Start at the furthest unlocked level.
-        index = ids.indices.last(where: unlocked) ?? 0
+        index = router.save.startLevel(world: w, manifest: m)
         if let last = router.lastLevelPlayed, let i = ids.firstIndex(of: last) { index = i }
         mapPos = nil
         if slide != 0 { land.position.x = slide * 160; land.alpha = 0; land.run(.group([.moveTo(x: 0, duration: 0.2), .fadeIn(withDuration: 0.2)])) }

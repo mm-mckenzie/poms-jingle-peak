@@ -10,10 +10,12 @@ func runTutorialTests() {
     }
     test("testTutorialNeverLocksTheRealGame") {
         let s = store()
-        expect(s.isUnlocked("a", manifest: two) && !s.isUnlocked("b", manifest: two), "lessons open in order")
+        expect(s.isUnlocked("a", manifest: two) && s.isUnlocked("b", manifest: two), "every lesson is open from the start")
         expect(s.isUnlocked("c", manifest: two) && !s.isUnlocked("d", manifest: two), "the first real level is open from the start")
         expect(s.isOpen(world: 1, manifest: two) && !s.isOpen(world: 2, manifest: two), "world two waits for world one")
         expect(!store("c").isOpen(world: 2, manifest: two)); expect(store("c", "d").isOpen(world: 2, manifest: two), "finishing world one opens world two")
+        expect(s.startLevel(world: 0, manifest: two) == 0 && store("a").startLevel(world: 0, manifest: two) == 1 && store("a", "b").startLevel(world: 0, manifest: two) == 1, "the map points at the next lesson, not the last")
+        expect(s.startLevel(world: 1, manifest: two) == 0 && store("c").startLevel(world: 1, manifest: two) == 1, "and at the furthest open level elsewhere")
         expect(!s.isOpen(world: 3, manifest: two) && !s.isOpen(world: -1, manifest: two), "no such world")
     }
     test("testMapOpensAtTheRightWorld") {
