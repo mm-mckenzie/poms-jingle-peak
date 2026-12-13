@@ -43,10 +43,10 @@ final class ResultsScene: GameScene {
 
 final class EndingScene: GameScene {
     static let treeText = "The crack is wrapped up warm in a stripy scarf, and the star shines gold again. Old Drift said sorry, and the star said thank you. Thanks for playing!"
-    private let world: Int
-    init(router: SceneRouter, world: Int) { self.world = world; super.init(router: router) }
+    private let world: Int, then: () -> Void
+    init(router: SceneRouter, world: Int, then: @escaping () -> Void) { self.world = world; self.then = then; super.init(router: router) }
     required init?(coder: NSCoder) { fatalError() }
-    static let text = "Old Drift got his very first present! The great tree lights up and everyone on Jingle Peak has a merry Christmas. Thanks for playing!"
+    static let text = "Old Drift got his very first present! The great tree lights up and everyone on Jingle Peak has a merry Christmas. But what's that flicker up on the star…?"
     let pom = PomNode()
     var pomState = Pom(at: .zero)
     override func didMove(to view: SKView) {
@@ -98,8 +98,7 @@ final class EndingScene: GameScene {
         t += dt
         pom.sync(pomState, events: [], dt: dt); pom.position = CGPoint(x: 330, y: 60)
         if t > 1.0 && anyConfirm(input) {
-            if world == 1 { router.mapWorld = 2; router.lastLevelPlayed = nil }       // on to the world this has just opened
-            router.goMap()
+            router.audio?.play(.menuSelect); then()
         }
     }
 }

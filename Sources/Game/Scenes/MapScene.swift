@@ -37,7 +37,8 @@ final class MapScene: GameScene {
         lessonCard = LessonCard(router: router); addChild(lessonCard)
         if let m = manifest, !m.worlds.isEmpty {
             if router.mapWorld == nil { router.mapWorld = router.lastLevelPlayed.flatMap { m.place(of: $0)?.world } ?? router.save.homeWorld(m) }
-            showWorld(min(router.mapWorld!, m.worlds.count - 1), slide: 0)
+            let seen = router.save.visibleWorlds(m)
+            showWorld(seen.contains(router.mapWorld!) ? router.mapWorld! : router.save.homeWorld(m), slide: 0)
         }
         router.audio?.playMusic("map")
     }
@@ -51,7 +52,8 @@ final class MapScene: GameScene {
         guard let m = manifest else { return }
         router.mapWorld = w
         land.removeAllChildren(); land.removeAllActions()
-        let levels = m.worlds[w].levels
+        // Lessons for a world that is still a secret are left out, like the world itself.
+        let levels = m.worlds[w].levels.filter { !m.worlds[w].isTutorial || router.save.isUnlocked($0.id, manifest: m) }
         let done = levels.map { router.save.data.levels[$0.id]?.cleared == true }
         land.addChild(m.worlds[w].isTutorial ? MapScene.schoolyard() : (m.worlds[w].id == "w2" ? TreeArt.map(lit: Array(done.dropLast()), healed: done.last == true) : MapScene.mountain()))
         ids = levels.map(\.id)
@@ -75,9 +77,6 @@ final class MapScene: GameScene {
             let orn = UIArt.label("★ \(rec?.ornaments.count ?? 0)/3", size: 22, color: Palette.gold)
             orn.position = CGPoint(x: points[i].x + 62, y: points[i].y + 20); orn.zPosition = 4
             if unlocked(i) { land.addChild(orn) }
-            else if let home = levels[i].world, let name = m.worlds.first(where: { $0.id == home })?.name {
-                let l = UIArt.label("Opens with \(name)", size: 20, color: .white); l.position = CGPoint(x: points[i].x + 30, y: points[i].y + 124); l.zPosition = 4; land.addChild(l)
-            }
         }
         index = router.save.startLevel(world: w, manifest: m)
         if let last = router.lastLevelPlayed, let i = ids.firstIndex(of: last) { index = i }
@@ -86,25 +85,28 @@ final class MapScene: GameScene {
         showSwitcher(); updateName()
     }
 
+    /// The world on show and its neighbour `d` steps away, among those that aren't secret.
+    private func neighbour(_ d: Int) -> Int? { manifest.map(router.save.visibleWorlds)?.filter { d > 0 ? $0 > world : $0 < world }.min { abs($0 - world) < abs($1 - world) } }
+
     /// ◀ World name ▶ along the bottom. An arrow with nowhere to go is left out.
     private func showSwitcher() {
         guard let m = manifest else { return }
         switcher?.removeFromParent()
         let n = SKNode(); n.position = MapScene.switchAt; n.zPosition = 20
         n.addChild(UIArt.button(m.worlds[world].name, size: CGSize(width: 400, height: 54), fontSize: 28, color: Palette.navy))
-        for (d, text) in [(-1, "◀"), (1, "▶")] where m.worlds.indices.contains(world + d) {
+        for (d, text) in [(-1, "◀"), (1, "▶")] {
+            guard let w = neighbour(d) else { continue }
             let b = UIArt.button(text, size: CGSize(width: 70, height: 54), fontSize: 28); b.position.x = CGFloat(d) * 245; n.addChild(b)
-            let next = m.worlds[world + d], open = router.save.isOpen(world: world + d, manifest: m)
-            let l = UIArt.label(next.name + (open ? "" : " (locked)"), size: 20, color: open ? Palette.gold : .white); l.position.x = CGFloat(d) * 385; n.addChild(l)
+            let l = UIArt.label(m.worlds[w].name, size: 20, color: Palette.gold); l.position.x = CGFloat(d) * 385; n.addChild(l)
         }
         addChild(n); switcher = n
     }
 
     /// Past the last world comes the first again.
     private func changeWorld(_ d: Int) {
-        guard let m = manifest, m.worlds.count > 1 else { return }
+        guard let seen = manifest.map(router.save.visibleWorlds), seen.count > 1, let w = neighbour(d) ?? (d > 0 ? seen.first : seen.last) else { return }
         router.audio?.play(.menuMove); pomState.facing = Double(d)
-        showWorld((world + d + m.worlds.count) % m.worlds.count, slide: CGFloat(d))
+        showWorld(w, slide: CGFloat(d))
     }
 
     private static func mountain() -> SKNode {
@@ -154,7 +156,7 @@ final class MapScene: GameScene {
         nameLabel?.removeFromParent()
         guard !ids.isEmpty else { return }
         let name = (try? LevelLoader.load(id: ids[index], dir: router.resources))?.data.name ?? ids[index]
-        let l = UIArt.label(unlocked(index) ? "\(index + 1). \(name)" : "Finish the world before this one first", size: 44, color: Palette.scarfWhite)
+        let l = UIArt.label("\(index + 1). \(name)", size: 44, color: Palette.scarfWhite)
         l.position = CGPoint(x: 640, y: 670); l.zPosition = 20
         addChild(l); nameLabel = l
     }
@@ -185,7 +187,7 @@ final class MapScene: GameScene {
         lastUp = up
         if let c = click, abs(c.y - MapScene.switchAt.y) < 30 {
             let x = c.x - MapScene.switchAt.x
-            for d in [-1, 1] where abs(x - CGFloat(d) * 330) < 130 && manifest?.worlds.indices.contains(world + d) == true { changeWorld(d); return }     // the arrow or the name beside it
+            for d in [-1, 1] where abs(x - CGFloat(d) * 330) < 130 && neighbour(d) != nil { changeWorld(d); return }     // the arrow or the name beside it
         }
         if !points.isEmpty {
             let target = points[index]

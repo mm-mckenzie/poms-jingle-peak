@@ -231,4 +231,33 @@ func runContentTests() {
         expect(!died, "\(id): bot died during the chase at x=\(Int(s.pom.body.box.minX / Tuning.tile))")
         expect(s.pom.body.box.minX > endX, "\(id): reached the section end (x=\(Int(s.pom.body.box.minX / Tuning.tile)))")
     }
+
+    /// Marshmallow posts over a drop must suit a person, not just the pathfinder: Pom lands on one, has stopped to look,
+    /// takes a moment to react, doesn't hold jump, and steers for the middle of the next.
+    test("testMarshmallowPostsAreFair") {
+        let def = try LevelLoader.load(id: "w1-5", dir: URL(fileURLWithPath: "Resources"))
+        let posts = def.data.actors.filter { $0.type == "marshmallow" && $0.at[0] > 595 && $0.at[0] < 665 }.map(\.at).sorted { $0[0] < $1[0] }
+        expect(posts.count >= 4)
+        for (i, from) in posts.enumerated() {
+            for off in [-24.0, 0, 24] { for wait in [0.1, 0.2] {
+                let s = LevelSession(def: def); var p = InputState()
+                for a in s.actors where a.isEnemy { a.alive = false }
+                let x0 = (from[0] + 0.5) * 64 + off
+                s.pom.body.box.x = x0 - s.pom.body.box.w / 2; s.pom.body.box.y = (from[1] + 1.5) * 64
+                while s.pom.body.vel.y <= 0 && s.pom.isAlive { sessRun(s, 1, held(), prev: &p) }
+                sessRun(s, sec(wait), held(), prev: &p)
+                // The next post, or solid ground if that comes first.
+                let next = i + 1 < posts.count ? (posts[i + 1][0] + 0.5) * 64 : .infinity
+                var landed = false, t = 0.0
+                while s.pom.isAlive && !landed && t < 2 {
+                    let d = next - s.pom.body.box.center.x
+                    let falling = s.pom.body.vel.y < 0
+                    sessRun(s, 1, held(x: abs(d) < 14 ? 0 : (d > 0 ? 1 : -1)), prev: &p); t += Tuning.step
+                    let x = s.pom.body.box.center.x
+                    landed = x > x0 + 128 && (s.pom.body.onGround || falling && s.pom.body.vel.y > 0)
+                }
+                expect(landed, "post \(i + 1) at \(from): missed the next one (off \(off), wait \(wait))")
+            } }
+        }
+    }
 }

@@ -328,7 +328,7 @@ final class LevelScene: GameScene {
     }
 
     func finish() {
-        if test != nil { router.goTestPanel(); return }      // testing never counts as progress
+        if let test { router.finishTestRun(test, boss: session.isBoss); return }      // testing never counts as progress
         let result = LevelResult(levelId: levelId, name: session.def.data.name, peppermints: session.peppermints,
                                  totalPeppermints: session.totalPeppermints, ornaments: session.ornaments, time: session.time,
                                  boss: session.isBoss)

@@ -9,7 +9,8 @@ func runStoryTests() {
             for l in w.levels where try LevelLoader.load(id: l.id, dir: dir).data.boss { want.insert(l.id) }
         }
         expect(Set(Story.scenes.keys) == want, "cutscenes for \(Story.scenes.keys.sorted()), wanted \(want.sorted())")
-        for (id, s) in Story.scenes {
+        expect(Set(Story.arrivals.keys) == Set(m.worlds.filter { !$0.isTutorial }.dropFirst().map(\.id)), "every later world needs a cutscene that leads to it")
+        for (id, s) in Array(Story.scenes) + Array(Story.arrivals) {
             expect(Set(s.lines.map(\.who)).count >= 2, "\(id): a conversation needs two")
             for l in s.lines { expect(!l.text.isEmpty && l.text.count <= 150, "\(id): doesn't fit the bubble: \(l.text)") }
             expect(s.lines.allSatisfy { $0.who != .drift } || s.lines.first { $0.cue == .driftArrives || $0.cue == .driftVisits }.map { c in s.lines.firstIndex { $0.who == .drift }! >= s.lines.firstIndex { $0.text == c.text }! } ?? false, "\(id): Old Drift speaks before he arrives")

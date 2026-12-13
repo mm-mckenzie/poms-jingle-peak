@@ -36,6 +36,17 @@ func runTutorialTests() {
         expect(store("c", "d").startLevel(world: 0, manifest: tied) == 0 && store("a", "b", "c", "d").startLevel(world: 0, manifest: tied) == 2)
         expect(store("a", "b").homeWorld(tied) == 1, "a locked lesson doesn't hold anyone at school")
     }
+    test("testWorldsStayHiddenUntilTheBossIsBeaten") {
+        expect(store().visibleWorlds(tied) == [0, 1] && store("a", "b", "c").visibleWorlds(tied) == [0, 1], "no sign of world two yet")
+        expect(store("d").visibleWorlds(tied) == [0, 1, 2], "beating the boss reveals it")
+        expect(store("e").visibleWorlds(tied) == [0, 1, 2], "someone already playing it keeps it")
+    }
+    test("testTheWayToANewWorldIsShownOnce") {
+        expect(store().arrival(tied) == nil && store("a", "c").arrival(tied) == nil, "nothing until the boss is beaten")
+        let s = store("c", "d")
+        expect(s.arrival(tied) == 2); s.arrived(at: "w2"); expect(s.arrival(tied) == nil && SaveStore(dir: s.dir).arrival(tied) == nil, "once, even after a restart")
+        expect(store("c", "d", "e").arrival(tied) == nil, "not for someone who is already there")
+    }
     test("testNewLessonsAreAnnouncedOnce") {
         expect(store().newLessons(tied).isEmpty && store("a", "c").newLessons(tied).isEmpty, "nothing has opened yet")
         let s = store("c", "d")

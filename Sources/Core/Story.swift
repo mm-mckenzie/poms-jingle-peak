@@ -15,8 +15,10 @@ public struct StoryLine {
 
 public struct Cutscene {
     public let theme: String, music: String
+    /// Set at the foot of the Great Tree, once it has grown.
+    public let underTree: Bool
     public let lines: [StoryLine]
-    public init(theme: String, music: String, lines: [StoryLine]) { self.theme = theme; self.music = music; self.lines = lines }
+    public init(theme: String, music: String, underTree: Bool = false, lines: [StoryLine]) { self.theme = theme; self.music = music; self.underTree = underTree; self.lines = lines }
 }
 
 /// The story, told when a world's first level or a boss fight starts. Keyed by level id: to give a new world or
@@ -58,7 +60,29 @@ public enum Story {
             .init(.pom, "He's too upset to listen. I'll have to calm that storm down first."),
             .init(.pom, "And then… I know exactly who this last present is for.", .present),
         ]),
-        "w2-1": Cutscene(theme: "village", music: "map", lines: [
+        "w2-1": Cutscene(theme: "village", music: "map", underTree: true, lines: [
+            .init(.nutmeg, "My word. It goes right up through the clouds!"),
+            .init(.pom, "It's bigger than the whole mountain. Which way do I go, Nan?"),
+            .init(.nutmeg, "Up, dear. Always up. There's a great big bulb at the end of every stage. Light it, and that part of the tree wakes up again."),
+            .init(.drift, "Wait, wait! One more thing! If you find any Sticky Mittens, put them on. You can cling to walls with those!", .driftVisits),
+            .init(.pom, "How do you know there are mittens up there?"),
+            .init(.drift, "…I may have blown a whole box of them into the branches last winter. Sorry."),
+            .init(.pom, "Ha! Then I'll put them to good use. Here I go!"),
+        ]),
+        "w2-7": Cutscene(theme: "crooked", music: "map", lines: [
+            .init(.pom, "The top of the tree! Hello? Star? It's me, Pom. I've come to help."),
+            .init(.star, "Go away. Don't look at me. I'm all crooked."),
+            .init(.pom, "You're hurt. There's a crack right through you."),
+            .init(.star, "It's dark in here. I was meant to be the brightest thing on the mountain, and now I make everything GLOOMY!"),
+            .init(.pom, "All those bulbs up here have gone out. No wonder it feels dark."),
+            .init(.star, "Stay back! The gloom just comes pouring out of me, and I can't stop it!", .driftStorms),
+            .init(.pom, "Then I won't fight you. I'll light every bulb on these branches, until you remember how to shine."),
+        ]),
+    ]
+
+    /// The way to a new world, shown once, when the boss before it has been beaten. Keyed by world id.
+    public static let arrivals: [String: Cutscene] = [
+        "w2": Cutscene(theme: "village", music: "map", lines: [
             .init(.nutmeg, "What a Christmas, Pom! And just look at that star. It's shining brighter than ever."),
             .init(.drift, "Pom! Nan! Come quick! It's the star! I didn't do it this time, I PROMISE!", .driftVisits),
             .init(.pom, "Old Drift? Slow down. What's the matter?"),
@@ -70,15 +94,6 @@ public enum Story {
             .init(.pom, "I'm good at climbing! And I've got a spare scarf."),
             .init(.drift, "You'd do that? For something I broke?"),
             .init(.pom, "That's what friends are for. Keep the cocoa warm!"),
-        ]),
-        "w2-7": Cutscene(theme: "crooked", music: "map", lines: [
-            .init(.pom, "The top of the tree! Hello? Star? It's me, Pom. I've come to help."),
-            .init(.star, "Go away. Don't look at me. I'm all crooked."),
-            .init(.pom, "You're hurt. There's a crack right through you."),
-            .init(.star, "It's dark in here. I was meant to be the brightest thing on the mountain, and now I make everything GLOOMY!"),
-            .init(.pom, "All those bulbs up here have gone out. No wonder it feels dark."),
-            .init(.star, "Stay back! The gloom just comes pouring out of me, and I can't stop it!", .driftStorms),
-            .init(.pom, "Then I won't fight you. I'll light every bulb on these branches, until you remember how to shine."),
         ]),
     ]
 }

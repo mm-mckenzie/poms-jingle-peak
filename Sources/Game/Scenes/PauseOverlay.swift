@@ -34,7 +34,7 @@ final class PauseOverlay: SKNode {
                 switch mainMenu.selected {
                 case 0: level.setPaused(false)
                 case 1: level.setPaused(false); level.session.giveUp()
-                case 2: if let t = level.test { router.goTestRun(t) } else { router.goLevel(level.levelId) }
+                case 2: if let t = level.test { router.goTestRun(t, intro: false) } else { router.goLevel(level.levelId) }
                 case 3: showControls()
                 case 4: showSettings()
                 default: if level.test != nil { router.goTestPanel() } else { router.goMap() }

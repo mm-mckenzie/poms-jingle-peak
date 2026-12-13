@@ -53,7 +53,9 @@ final class SceneRouter {
         if let l = options.level { goLevel(l) }
         else if options.scene == "map" { goMap() }
         else if options.scene == "tester" { goTestPanel() }
-        else if let id = options.scene, id.hasPrefix("story-") { startLevel(String(id.dropFirst(6))) }
+        else if let id = options.scene, id.hasPrefix("story-") {
+            if let way = Story.arrivals[String(id.dropFirst(6))] { show(CutsceneScene(router: self, story: way) { [weak self] in self?.goMap() }) } else { startLevel(String(id.dropFirst(6))) }
+        }
         else if options.scene?.hasPrefix("ending") == true { goEnding(world: options.scene == "ending2" ? 2 : 1) }
         else if options.scene == "results" { show(ResultsScene(router: self, result: LevelResult(levelId: "w1-1", name: "Gingerbread Village", peppermints: 97, totalPeppermints: 120, ornaments: [0, 2], time: 154, boss: false))) }
         else { goTitle() }
@@ -108,7 +110,9 @@ final class SceneRouter {
 extension SceneRouter {
     /// From the map: the first level of a world and every boss open with a cutscene, then the level begins.
     func startLevel(_ id: String) {
-        if let story = Story.scenes[id] { lastLevelPlayed = id; show(CutsceneScene(router: self, level: id, story: story)) } else { goLevel(id) }
+        guard let story = Story.scenes[id] else { goLevel(id); return }
+        lastLevelPlayed = id
+        show(CutsceneScene(router: self, story: story) { [weak self] in self?.goLevel(id) })
     }
     func goLevel(_ id: String) {
         do {
@@ -121,9 +125,20 @@ extension SceneRouter {
         }
     }
     /// Plays a level for testing: nothing about it is remembered.
-    func goTestRun(_ run: TestRun) {
+    /// Starting from the beginning shows the level's cutscene first, as in the real game (`intro`: not when restarting).
+    func goTestRun(_ run: TestRun, intro: Bool = true) {
         guard isTester, let def = try? LevelLoader.load(id: run.level, dir: resources) else { goTitle(); return }
-        show(LevelScene(router: self, id: run.level, def: def, test: run))
+        let play = { [weak self] in if let self { self.show(LevelScene(router: self, id: run.level, def: def, test: run)) } }
+        if intro, run.checkpoint == nil, let story = Story.scenes[run.level] { show(CutsceneScene(router: self, story: story, then: play)) } else { play() }
+    }
+    /// A finished test run: a boss is followed by its ending and the way to the next world, then back to the panel.
+    func finishTestRun(_ run: TestRun, boss: Bool) {
+        guard boss, let w = manifest?.place(of: run.level)?.world else { goTestPanel(); return }
+        show(EndingScene(router: self, world: w) { [weak self] in
+            guard let self else { return }
+            guard let m = self.manifest, m.worlds.indices.contains(w + 1), let story = Story.arrivals[m.worlds[w + 1].id] else { self.goTestPanel(); return }
+            self.show(CutsceneScene(router: self, story: story) { [weak self] in self?.goTestPanel() })
+        })
     }
     func goTestPanel() { if isTester { show(TestPanelScene(router: self)) } else { goTitle() } }
     func goResults(_ r: LevelResult) {
@@ -134,6 +149,14 @@ extension SceneRouter {
         }
         show(ResultsScene(router: self, result: r))
     }
-    func goMap() { show(MapScene(router: self)) }
-    func goEnding(world: Int = 1) { show(EndingScene(router: self, world: world)) }
+    /// The map; but first, once, the cutscene that leads to a world that has just opened.
+    func goMap() {
+        guard let m = manifest, let w = save.arrival(m), let story = Story.arrivals[m.worlds[w].id] else { show(MapScene(router: self)); return }
+        show(CutsceneScene(router: self, story: story) { [weak self] in
+            guard let self else { return }
+            self.save.arrived(at: m.worlds[w].id); self.mapWorld = w; self.lastLevelPlayed = nil
+            self.show(MapScene(router: self))
+        })
+    }
+    func goEnding(world: Int = 1) { show(EndingScene(router: self, world: world) { [weak self] in self?.goMap() }) }
 }

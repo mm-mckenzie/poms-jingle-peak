@@ -1,8 +1,8 @@
 import SpriteKit
 
-/// Plays a conversation from Story, then starts the level. Enter / Space / Ⓐ / click: next. Esc / Menu / the button: skip.
+/// Plays a conversation from Story, then whatever comes next. Enter / Space / Ⓐ / click: next. Esc / Menu / the button: skip.
 final class CutsceneScene: GameScene {
-    private let level: String
+    private let then: () -> Void
     private var player: StoryPlayer
     private let boss: Bool
     private let pom = PomNode()
@@ -21,8 +21,8 @@ final class CutsceneScene: GameScene {
     private var cued = -1, t = 0.0, shake = 0.0
     private static let floor: CGFloat = 236, skipAt = CGPoint(x: 1165, y: 672), driftHome = CGPoint(x: 960, y: 470)
 
-    init(router: SceneRouter, level: String, story: Cutscene) {
-        self.level = level; player = StoryPlayer(story)
+    init(router: SceneRouter, story: Cutscene, then: @escaping () -> Void) {
+        self.then = then; player = StoryPlayer(story)
         boss = !story.lines.contains { $0.who == .nutmeg }
         super.init(router: router)
     }
@@ -42,6 +42,10 @@ final class CutsceneScene: GameScene {
         } else {
             let peak = StoryArt.farPeak(); peak.position = CGPoint(x: 560, y: 225); peak.zPosition = 5; stage.addChild(peak); self.peak = peak
             star.position = CGPoint(x: 560, y: 225 + 302)
+            if player.story.underTree {
+                peak.isHidden = true; star.isHidden = true
+                let tree = TreeArt.tallTree(); tree.position = CGPoint(x: 560, y: 225); tree.zPosition = 5.5; stage.addChild(tree)
+            }
             nutmeg.position = CGPoint(x: 190, y: CutsceneScene.floor); nutmeg.zPosition = 12; stage.addChild(nutmeg)
             for i in 0..<3 {
                 let g = PropArt.present(i); g.position = CGPoint(x: 60 + CGFloat(i % 2) * 34, y: CutsceneScene.floor + (i == 2 ? 70 : 24)); g.zPosition = 11 + CGFloat(i) * 0.1; stage.addChild(g)
@@ -68,7 +72,7 @@ final class CutsceneScene: GameScene {
         let skipClicked = click.map { abs($0.x - CutsceneScene.skipAt.x) < 90 && abs($0.y - CutsceneScene.skipAt.y) < 25 } ?? false
         if input.pausePressed || skipClicked { player.skip() }
         else if t > 0.3 && anyConfirm(input) { player.confirm() }
-        if player.done { router.audio?.play(.menuSelect); router.goLevel(level); return }
+        if player.done { router.audio?.play(.menuSelect); then(); return }
         if player.index != cued { router.audio?.play(.menuMove); beginLine() }
         sync(dt: dt)
     }

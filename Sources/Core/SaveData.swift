@@ -35,6 +35,8 @@ public struct SaveData: Codable, Equatable {
     public var greetedVersion = ""
     /// Lessons whose "new lesson" popup has been closed.
     public var announcedLessons: [String] = []
+    /// Worlds whose arrival cutscene has been shown.
+    public var arrivals: [String] = []
 
     public init() {}
     public init(from decoder: Decoder) throws {
@@ -44,6 +46,7 @@ public struct SaveData: Codable, Equatable {
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
         greetedVersion = try c.decodeIfPresent(String.self, forKey: .greetedVersion) ?? ""
         announcedLessons = try c.decodeIfPresent([String].self, forKey: .announcedLessons) ?? []
+        arrivals = try c.decodeIfPresent([String].self, forKey: .arrivals) ?? []
     }
 }
 
@@ -127,6 +130,16 @@ public final class SaveStore {
 }
 
 extension SaveStore {
+    /// The worlds on the map. One that is still locked stays a secret.
+    public func visibleWorlds(_ m: WorldManifest) -> [Int] { m.worlds.indices.filter { isOpen(world: $0, manifest: m) } }
+    /// A world that has just been opened and whose arrival cutscene is still to come.
+    public func arrival(_ m: WorldManifest) -> Int? {
+        visibleWorlds(m).first { w in
+            let world = m.worlds[w]
+            return Story.arrivals[world.id] != nil && !data.arrivals.contains(world.id) && !world.levels.contains { isCleared($0.id) }
+        }
+    }
+    public func arrived(at world: String) { if !data.arrivals.contains(world) { data.arrivals.append(world); save() } }
     /// Lessons that have opened along with a later world and haven't been announced or taken yet.
     public func newLessons(_ m: WorldManifest) -> [String] {
         guard let first = m.worlds.first(where: { !$0.isTutorial })?.id else { return [] }
