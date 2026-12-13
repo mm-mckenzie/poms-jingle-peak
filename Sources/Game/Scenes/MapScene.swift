@@ -12,6 +12,7 @@ final class MapScene: GameScene {
     var mapPos: CGPoint?
     var corner: CornerButtons!
     var card: UpdateCard!
+    var lessonCard: LessonCard!
     /// The part of the picture that belongs to the world on show.
     private let land = SKNode()
     private var switcher: SKNode?
@@ -33,6 +34,7 @@ final class MapScene: GameScene {
         back.position = MapScene.backButton; back.zPosition = 20; addChild(back)
         corner = CornerButtons(router: router, autoUpdateSwitch: false); addChild(corner)
         card = UpdateCard(router: router); addChild(card)
+        lessonCard = LessonCard(router: router); addChild(lessonCard)
         if let m = manifest, !m.worlds.isEmpty {
             if router.mapWorld == nil { router.mapWorld = router.lastLevelPlayed.flatMap { m.place(of: $0)?.world } ?? router.save.homeWorld(m) }
             showWorld(min(router.mapWorld!, m.worlds.count - 1), slide: 0)
@@ -73,6 +75,9 @@ final class MapScene: GameScene {
             let orn = UIArt.label("★ \(rec?.ornaments.count ?? 0)/3", size: 22, color: Palette.gold)
             orn.position = CGPoint(x: points[i].x + 62, y: points[i].y + 20); orn.zPosition = 4
             if unlocked(i) { land.addChild(orn) }
+            else if let home = levels[i].world, let name = m.worlds.first(where: { $0.id == home })?.name {
+                let l = UIArt.label("Opens with \(name)", size: 20, color: .white); l.position = CGPoint(x: points[i].x + 30, y: points[i].y + 124); l.zPosition = 4; land.addChild(l)
+            }
         }
         index = router.save.startLevel(world: w, manifest: m)
         if let last = router.lastLevelPlayed, let i = ids.firstIndex(of: last) { index = i }
@@ -167,6 +172,13 @@ final class MapScene: GameScene {
 
     override func tick(input: InputState, dt: Double) {
         if card.tick(confirm: router.input.confirmPressed || input.jumpPressed, back: input.pausePressed, click: click, dt: dt) { return }
+        switch lessonCard.tick(confirm: router.input.confirmPressed || input.jumpPressed, back: input.pausePressed, click: click, dt: dt) {
+        case .none: break
+        case .busy: return
+        case .show(let lesson):
+            if let w = manifest?.place(of: lesson)?.world { router.lastLevelPlayed = lesson; pomState.facing = -1; showWorld(w, slide: -1) }
+            return
+        }
         if corner.tick(click: click) { return }
         let up = input.moveY > 0.5 ? 1 : (input.moveY < -0.5 ? -1 : 0)
         if up != 0, let last = lastUp, up != last { lastUp = up; changeWorld(up); return }

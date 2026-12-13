@@ -1,7 +1,7 @@
 """Level 3 — Candy Cane Woods: marshmallow trampolines, crumbling gingerbread and party-popper cannons."""
 from lvl import Level
 from course import Course, scarf, run
-from rooms import R, relay, both
+from rooms import R, relay, hops, both
 
 L = Level("w1-5", "Candy Cane Woods", 1500, 40, "woods", "woods", 0.7, start=[3, 4])
 
@@ -146,8 +146,8 @@ MARSH_SWAMP = """
 ..............................................O...............
 ..............................................................
 ............................................=====.............
-......................b...................................o...
-.........o...............o..........o.....................####
+......................b.......................................
+..........................................................####
 ..............................................................
 ####.....................................................#####
 ####....M..............................M.................#####
@@ -238,7 +238,9 @@ c.play([
     R(BISCUIT_BRIDGE, 1, 1), R(GUMDROP_WELL, 1, 22), R(TUMBLE, 15, 1),
     R(SKY_RELAY, 3, 7, extra=relay((3, 3), (14, 9), (24, 4), (36, 10), last=(15, .75))),
     R(CANE_GROVE, 1, 1, orn=2),
-    R(MARSH_SWAMP, 5, 7, orn=1), scarf((4, 5, 12, 4)),
+    # Nothing but posts over a deep drop: the trail shows where to bounce next, from the lantern right to the far bank.
+    R(MARSH_SWAMP, 5, 7, orn=1, extra=both(lambda L, x, y: L.line(x - 2, x + 3, y + 5.5),
+        hops((8, 3.7), (16, 2.7), (24, 1.7), (31, 1.7), (39, 3.7), (46, 2.7), (53, 1.7), (59, 7)))), scarf((4, 5, 12, 4)),
     R(LAST_POP, 3, 7, extra=both(relay((1, 3), last=(35, .6)), relay((16, 2), (27, 8), last=(-10, .5)))),
 ])
 c.finish(20)

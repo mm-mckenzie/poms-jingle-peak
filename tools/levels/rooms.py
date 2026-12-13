@@ -85,6 +85,19 @@ def relay(*pts, speed=1000, last=(45, .7)):
                 n = max(2, int(math.hypot(dx, dy) / 2.2))
                 L.mints([(x + a + dx * k / n, y + b + .5 + dy * k / n) for k in range(1, n)])
     return f
+def hops(*tops, n=6, vel=1550, held=1820, g=3600, run=520):
+    """A peppermint trail along the bounces from one marshmallow to the next: `tops` are (column, height) of the landing spots.
+    It shows the plain bounce where that is enough, and the higher one (jump held) where it isn't."""
+    import math
+    def f(L, x, y):
+        for (a, b), (c, d) in zip(tops, tops[1:]):
+            for v in (vel, held):
+                left = v * v - 2 * g * (d - b) * 64
+                if left < 0: continue          # doesn't get that high
+                t = (v + math.sqrt(left)) / g
+                if t * run / 64 + .4 >= c - a: break
+            L.mints([(x + a + (c - a) * k, y + b + .4 + (v * t * k - g * (t * k) ** 2 / 2) / 64) for k in ((i + .5) / n for i in range(n))])
+    return f
 def both(*fs): return lambda L, x, y: [f(L, x, y) for f in fs]
 
 def car(col, row, w=4, dx=0, dy=0, period=6, phase=0):

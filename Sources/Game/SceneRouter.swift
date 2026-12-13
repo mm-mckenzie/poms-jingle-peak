@@ -128,9 +128,9 @@ extension SceneRouter {
     func goTestPanel() { if isTester { show(TestPanelScene(router: self)) } else { goTitle() } }
     func goResults(_ r: LevelResult) {
         save.recordClear(level: r.levelId, ornaments: r.ornaments, peppermints: r.peppermints)
-        // Finishing a world's last level moves the map on to the next world.
+        // Finishing a world's last open level moves the map on to the next world.
         if let m = manifest, let (w, l) = m.place(of: r.levelId) {
-            mapWorld = l == m.worlds[w].levels.count - 1 ? save.worldAfter(w, m) : w
+            mapWorld = l == m.worlds[w].levels.lastIndex(where: { save.isUnlocked($0.id, manifest: m) }) ? save.worldAfter(w, m) : w
         }
         show(ResultsScene(router: self, result: r))
     }

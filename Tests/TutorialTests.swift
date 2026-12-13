@@ -24,6 +24,26 @@ func runTutorialTests() {
         expect(store("c").homeWorld(two) == 1, "someone already playing isn't sent back to school")
         expect(store("c", "d").homeWorld(two) == 2); expect(store("c", "d", "e").homeWorld(two) == 2, "nothing after the last world")
     }
+    /// Lessons "a" and "b" belong to world one, "t" to world two.
+    let tied = try! JSONDecoder().decode(WorldManifest.self, from: Data(#"{"worlds":[{"id":"w0","name":"School","tutorial":true,"levels":[{"id":"a","map":[0,0],"world":"w1"},{"id":"b","map":[0,0],"world":"w1"},{"id":"t","map":[0,0],"world":"w2"}]},{"id":"w1","name":"One","levels":[{"id":"c","map":[0,0]},{"id":"d","map":[0,0]}]},{"id":"w2","name":"Two","levels":[{"id":"e","map":[0,0]}]}]}"#.utf8))
+    test("testLessonsOpenWithTheirWorld") {
+        let s = store()
+        expect(s.isUnlocked("a", manifest: tied) && s.isUnlocked("b", manifest: tied), "world one's lessons are open from the start")
+        expect(!s.isUnlocked("t", manifest: tied) && !store("a", "b", "c").isUnlocked("t", manifest: tied), "world two's wait for world two")
+        expect(store("c", "d").isUnlocked("t", manifest: tied), "and open with it, school or no school")
+        expect(store("t").isUnlocked("t", manifest: tied), "a lesson already passed stays open")
+        expect(store("a", "b").startLevel(world: 0, manifest: tied) == 1, "the map never points at a locked lesson")
+        expect(store("c", "d").startLevel(world: 0, manifest: tied) == 0 && store("a", "b", "c", "d").startLevel(world: 0, manifest: tied) == 2)
+        expect(store("a", "b").homeWorld(tied) == 1, "a locked lesson doesn't hold anyone at school")
+    }
+    test("testNewLessonsAreAnnouncedOnce") {
+        expect(store().newLessons(tied).isEmpty && store("a", "c").newLessons(tied).isEmpty, "nothing has opened yet")
+        let s = store("c", "d")
+        expect(s.newLessons(tied) == ["t"], "only what opened along the way, not the lessons that were always there")
+        s.announced(lessons: ["t"]); expect(s.newLessons(tied).isEmpty, "once is enough")
+        expect(SaveStore(dir: s.dir).newLessons(tied).isEmpty, "even after a restart")
+        expect(store("c", "d", "t").newLessons(tied).isEmpty, "no news for someone who has done it")
+    }
     test("testLessonsComeOnceAndInOrder") {
         func lesson(_ x: Double) -> Lesson { Lesson(at: [x, 1], title: "\(x)", hint: "", lines: []) }
         var plan = LessonPlan([lesson(5), lesson(20)]), pom = Pom(at: Vec2(x: 3 * 64, y: 64))
@@ -64,6 +84,13 @@ func runTutorialTests() {
 
     /// Every tutorial level can be finished, and every lesson is one the player will meet, understand and be able to read.
     let manifest = try! LevelLoader.manifest(dir: dir), school = manifest.worlds.first { $0.isTutorial }
+    test("testEveryLessonBelongsToAWorld") {
+        let story = manifest.worlds.filter { !$0.isTutorial }
+        for l in school?.levels ?? [] { expect(story.contains { $0.id == l.world }, "\(l.id) belongs to no world") }
+        expect(story.allSatisfy { w in school!.levels.contains { $0.world == w.id } }, "every world has a lesson of its own")
+        // A lesson for a climbing world is a climb, and the other way round.
+        for l in school!.levels { expect((try LevelLoader.load(id: l.id, dir: dir)).data.climb == (l.world == "w2"), "\(l.id) is in the wrong world's class") }
+    }
     test("testThereIsATutorialWorld") { expect(manifest.worlds.first?.isTutorial == true && (school?.levels.count ?? 0) >= 3) }
     var taught = Set<String>()
     for id in school?.levels.map(\.id) ?? [] {

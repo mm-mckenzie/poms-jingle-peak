@@ -89,10 +89,14 @@ public struct LevelData: Codable {
 }
 
 public struct WorldManifest: Codable {
-    public struct Level: Codable { public let id: String; public let map: [Double] }
+    public struct Level: Codable {
+        public let id: String; public let map: [Double]
+        /// Lessons only: the world it prepares for. It opens together with that world.
+        public var world: String?
+    }
     public struct World: Codable {
         public let id: String; public let name: String; public let levels: [Level]
-        /// Fully optional: every level is open from the start, and no other world waits for it.
+        /// Fully optional: its levels can be taken in any order, and no other world waits for it.
         public var tutorial: Bool?
         public var isTutorial: Bool { tutorial == true }
     }

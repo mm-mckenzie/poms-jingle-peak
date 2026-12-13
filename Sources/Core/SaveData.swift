@@ -33,6 +33,8 @@ public struct SaveData: Codable, Equatable {
     public var settings = Settings()
     /// The last version whose "you've been updated" card was closed.
     public var greetedVersion = ""
+    /// Lessons whose "new lesson" popup has been closed.
+    public var announcedLessons: [String] = []
 
     public init() {}
     public init(from decoder: Decoder) throws {
@@ -41,6 +43,7 @@ public struct SaveData: Codable, Equatable {
         levels = try c.decodeIfPresent([String: LevelRecord].self, forKey: .levels) ?? [:]
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
         greetedVersion = try c.decodeIfPresent(String.self, forKey: .greetedVersion) ?? ""
+        announcedLessons = try c.decodeIfPresent([String].self, forKey: .announcedLessons) ?? []
     }
 }
 
@@ -97,7 +100,11 @@ public final class SaveStore {
 
     public func isUnlocked(_ id: String, manifest: WorldManifest) -> Bool {
         guard let (w, l) = manifest.place(of: id) else { return false }
-        if manifest.worlds[w].isTutorial || isCleared(id) { return true }      // lessons can be taken in any order, or not at all
+        if isCleared(id) { return true }
+        if manifest.worlds[w].isTutorial {      // any order, or not at all: a lesson only waits for the world it belongs to
+            guard let home = manifest.worlds[w].levels[l].world, let h = manifest.worlds.firstIndex(where: { $0.id == home }) else { return true }
+            return isOpen(world: h, manifest: manifest)
+        }
         if l > 0 { return isCleared(manifest.worlds[w].levels[l - 1].id) }
         // A world opens when the story world before it is finished; the tutorial never holds anything up.
         guard let before = manifest.worlds[..<w].last(where: { !$0.isTutorial }) else { return true }
@@ -115,15 +122,23 @@ public final class SaveStore {
     }
     /// The next world once this one is finished, otherwise this one.
     public func worldAfter(_ w: Int, _ m: WorldManifest) -> Int {
-        m.worlds[w].levels.allSatisfy { isCleared($0.id) } && isOpen(world: w + 1, manifest: m) ? w + 1 : w
+        m.worlds[w].levels.allSatisfy { isCleared($0.id) || !isUnlocked($0.id, manifest: m) } && isOpen(world: w + 1, manifest: m) ? w + 1 : w
     }
 }
 
 extension SaveStore {
+    /// Lessons that have opened along with a later world and haven't been announced or taken yet.
+    public func newLessons(_ m: WorldManifest) -> [String] {
+        guard let first = m.worlds.first(where: { !$0.isTutorial })?.id else { return [] }
+        return m.worlds.filter(\.isTutorial).flatMap(\.levels).filter {
+            $0.world != nil && $0.world != first && !isCleared($0.id) && !data.announcedLessons.contains($0.id) && isUnlocked($0.id, manifest: m)
+        }.map(\.id)
+    }
+    public func announced(lessons: [String]) { data.announcedLessons += lessons; save() }
     /// The level the map points at when a world is shown: the next lesson in the tutorial, elsewhere the furthest open level.
     public func startLevel(world w: Int, manifest m: WorldManifest) -> Int {
         let ids = m.worlds[w].levels.map(\.id)
-        if m.worlds[w].isTutorial { return ids.firstIndex { !isCleared($0) } ?? max(0, ids.count - 1) }
+        if m.worlds[w].isTutorial { return ids.firstIndex { !isCleared($0) && isUnlocked($0, manifest: m) } ?? ids.lastIndex { isUnlocked($0, manifest: m) } ?? 0 }
         return ids.lastIndex { isUnlocked($0, manifest: m) } ?? 0
     }
 }
