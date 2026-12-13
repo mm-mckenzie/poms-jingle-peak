@@ -104,8 +104,8 @@ func runActorTests() {
     }
     test("testWindZoneLifts") {
         let z = ActorRegistry.make(kind: "windZone", at: [2, 0], props: ["w": 2, "h": 6])!
-        expect(z.lift(for: AABB(x: 150, y: 100, w: 44, h: 96)) == 5200)
-        expect(z.lift(for: AABB(x: 600, y: 100, w: 44, h: 96)) == 0)
+        expect(z.lift(for: AABB(x: 150, y: 100, w: 44, h: 96), clock: 0) == 5200)
+        expect(z.lift(for: AABB(x: 600, y: 100, w: 44, h: 96), clock: 0) == 0)
     }
     test("testAvalancheKills") {
         let w = StubWorld(arena, pomAt: Vec2(x: 300, y: 64))

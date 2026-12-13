@@ -34,18 +34,24 @@ final class Prompt: SKNode {
         content.setScale(0.6); content.run(.sequence([.scale(to: 1.08, duration: 0.12), .scale(to: 1, duration: 0.1)]))
     }
 
-    static func name(_ p: PowerKind) -> String { p == .gustScarf ? "Gust Scarf" : "Rocket Sled" }
-    static func color(_ p: PowerKind) -> SKColor { p == .gustScarf ? Palette.ice : Palette.gold }
+    static func name(_ p: PowerKind) -> String { [.gustScarf: "Gust Scarf", .rocketSled: "Rocket Sled", .stickyMittens: "Sticky Mittens"][p]! }
+    static func color(_ p: PowerKind) -> SKColor { [.gustScarf: Palette.ice, .rocketSled: Palette.gold, .stickyMittens: Palette.mint][p]! }
+    static func help(_ p: PowerKind) -> String {
+        [.gustScarf: "Jump again in mid-air, then hold Jump to glide", .rocketSled: "It drives itself! Just jump the gaps", .stickyMittens: "Hold toward a wall to cling, then Jump to spring off"][p]!
+    }
+    /// What the post at the end of the stretch says, and the banner as the power goes.
+    static func ends(_ p: PowerKind) -> String { [.gustScarf: "Scarf ends here", .rocketSled: "Sled stops here", .stickyMittens: "Mittens end here"][p]! }
+    private static func over(_ p: PowerKind) -> String { [.gustScarf: "The scarf's wind is used up", .rocketSled: "End of the sled ride", .stickyMittens: "The mittens have lost their stick"][p]! }
 
     func powerEnded(_ p: PowerKind, at t: Double) {
-        show("end.\(p.rawValue)", title: p == .gustScarf ? "The scarf's wind is used up" : "End of the sled ride", help: "", color: .white, hasBar: false)
+        show("end.\(p.rawValue)", title: Prompt.over(p), help: "", color: .white, hasBar: false)
         until = t + 2
     }
 
     func sync(_ s: LevelSession, t: Double, pad: Bool, lesson: Lesson? = nil) {
         if let p = s.pom.power {
             until = nil
-            show("power.\(p.rawValue)", title: Prompt.name(p), help: p == .gustScarf ? "Jump again in mid-air, then hold Jump to glide" : "It drives itself! Just jump the gaps", color: Prompt.color(p), hasBar: true)
+            show("power.\(p.rawValue)", title: Prompt.name(p), help: Prompt.help(p), color: Prompt.color(p), hasBar: true)
             bar?.xScale = CGFloat(max(0.01, 1 - (s.powerProgress ?? 0)))
             return
         }
@@ -59,6 +65,18 @@ final class Prompt: SKNode {
             }
             return
         }
+        if let d = s.actors.first(where: { $0 is CrookedStar }) as? CrookedStar, s.pom.isAlive, !d.isBeaten {
+            position = CGPoint(x: -400, y: 232)      // beside the star, not over it
+            switch d.phase {
+            case .tell(.beam, _), .tell(.beams, _): show("star.beam", title: "Beam! Off the line", help: "", color: TreeArt.gloomGlow, hasBar: false)
+            case .tell: show("star.shard", title: "Shards! Whip them", help: "", color: .white, hasBar: false)
+            case .healing: show("star.heal.\(d.hits)", title: "It's healing! \(d.hits) of 5", help: "", color: Palette.gold, hasBar: false)
+            case _ where d.bulbs.isEmpty: isHidden = true; shownKey = ""
+            default: show("star.left.\(d.left)", title: d.left == 1 ? "Light the last bulb" : (d.left == 2 ? "Light both bulbs" : "Light all \(d.left) bulbs"), help: "", color: Palette.gold, hasBar: false)
+            }
+            return
+        }
+        if s.actors.contains(where: { $0.kind == "gloomTide" && ($0 as? Slush)?.active == true }) { show("gloom", title: "The gloom is rising! Climb!", help: "", color: TreeArt.gloomGlow, hasBar: false); return }
         if let u = until, t < u { return }
         until = nil
         if let l = lesson, !s.completed { show("lesson.\(l.title).\(pad)", title: l.title, help: Lesson.fill(l.hint, pad: pad), color: Palette.gold, hasBar: false); return }
@@ -71,7 +89,7 @@ final class BossCues: SKNode {
     private let spot = SKShapeNode(ellipseOf: CGSize(width: 230, height: 34))
     private let side = UIArt.label("➜", size: 90, color: Palette.ice)
     private let pointer = UIArt.label("▼", size: 54, color: Palette.gold)
-    private var iceSpots: [SKShapeNode] = []
+    private var iceSpots: [SKShapeNode] = [], lines: [SKSpriteNode] = [], marks: [SKNode] = []
 
     override init() {
         super.init()
@@ -81,6 +99,20 @@ final class BossCues: SKNode {
         zPosition = 45
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    /// The star's fight: a line where each beam will come down, and an arrow over every bulb that's still dark.
+    func sync(_ s: LevelSession, _ d: CrookedStar, t: Double) {
+        while lines.count < 3 { let n = SKSpriteNode(color: TreeArt.gloomGlow, size: CGSize(width: 10, height: 900)); n.anchorPoint = CGPoint(x: 0.5, y: 0); lines.append(n); addChild(n) }
+        while marks.count < 5 { let n = UIArt.label("▼", size: 40, color: Palette.gold); marks.append(n); addChild(n) }
+        var locked = false
+        if case .tell(_, let left) = d.phase { locked = left <= CrookedStar.lockTime }
+        for (i, n) in lines.enumerated() {
+            n.isHidden = i >= d.aims.count; guard i < d.aims.count else { continue }
+            n.position = CGPoint(x: d.aims[i], y: Tuning.tile); n.size.width = locked ? 88 : 10; n.alpha = locked ? (Int(t * 20) % 2 == 0 ? 0.5 : 0.25) : 0.7
+        }
+        let dark = d.bulbs.filter { !$0.lit && $0.alive }
+        for (i, n) in marks.enumerated() { n.isHidden = i >= dark.count; if i < dark.count { n.position = CGPoint(x: dark[i].box.center.x, y: dark[i].box.maxY + 34 + abs(sin(t * 5)) * 10) } }
+    }
 
     func sync(_ s: LevelSession, _ d: OldDrift, t: Double) {
         let floor = CGFloat(Tuning.tile), width = CGFloat(s.map.pixelWidth)
@@ -134,7 +166,7 @@ enum Guides {
                 c.circle(CGPoint(x: 20, y: 178), 9, fill: Palette.gold, width: 3)
             }
             post.position = CGPoint(x: p.x, y: p.y); layer.addChild(post)
-            let l = UIArt.label(sec.endLabel(s.def.data), size: 22, color: Palette.gold); l.position = CGPoint(x: p.x, y: p.y + 208); layer.addChild(l)
+            let l = UIArt.label(Prompt.ends(sec.lastPower(s.def.data)), size: 22, color: Palette.gold); l.position = CGPoint(x: p.x, y: p.y + 208); layer.addChild(l)
         }
         return layer
     }
@@ -142,9 +174,5 @@ enum Guides {
 
 private extension LevelData.Section {
     /// The last gift inside the stretch decides which power runs out here.
-    func endLabel(_ d: LevelData) -> String {
-        let gift = d.actors.filter { $0.type == "powerupGift" && $0.at[0] >= start[0] - 2 && $0.at[0] < endX }.max { $0.at[0] < $1.at[0] }
-        let sled = gift.map { ($0.props?["power"] ?? 0) >= 1 } ?? (power == .rocketSled)
-        return sled ? "Sled stops here" : "Scarf ends here"
-    }
+    func lastPower(_ d: LevelData) -> PowerKind { d.power(at: (d.climb ? endY ?? 0 : endX) - 0.5) ?? power }
 }

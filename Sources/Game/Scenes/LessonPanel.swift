@@ -15,7 +15,7 @@ final class TalkText: SKLabelNode {
         attributedText = s
     }
     static func nameTag(_ who: Speaker) -> SKNode {
-        UIArt.button(who.rawValue, size: CGSize(width: 210, height: 50), fontSize: 25, color: [Speaker.pom: Palette.candyRed, .nutmeg: Palette.pine, .drift: Palette.cloudDark][who]!)
+        UIArt.button(who.rawValue, size: CGSize(width: 210, height: 50), fontSize: 25, color: [Speaker.pom: Palette.candyRed, .nutmeg: Palette.pine, .drift: Palette.cloudDark, .star: TreeArt.gloom][who]!)
     }
 }
 

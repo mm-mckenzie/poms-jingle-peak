@@ -35,6 +35,12 @@ public enum Tuning {
     public static let swingReach = 90.0
     /// Enemies further than this from Pom stand still until he gets near.
     public static let wakeTiles = 22.0
+    public static let wakeRows = 14.0
+    /// Sticky Mittens: how fast Pom slides while holding on, and the spring off a wall.
+    public static let clingSlide = 70.0
+    public static let wallJumpX = 440.0
+    public static let wallJumpY = 1180.0
+    public static let wallLock = 0.12
     public static let swingPush = 3.0
     public static let scarfPuffVel = 1050.0
     public static let scarfGlideFall = 180.0

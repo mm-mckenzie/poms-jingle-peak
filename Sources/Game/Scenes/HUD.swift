@@ -53,15 +53,16 @@ final class HUD: SKNode {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    /// Old Drift's health: one little storm cloud per hit he can still take.
-    func syncBoss(_ d: OldDrift) {
+    /// Under the fight: a little storm cloud per hit Old Drift can still take, or the star's points, gold once healed.
+    func syncBoss(_ d: Boss) {
+        let star = d is CrookedStar
         if bossPips.isEmpty {
-            for i in 0..<OldDrift.maxHits {
-                let p = SKSpriteNode(texture: EnemyArt.oldDrift(mood: 0), size: CGSize(width: 66, height: 52))
-                p.position = CGPoint(x: (CGFloat(i) - CGFloat(OldDrift.maxHits - 1) / 2) * 72, y: -320); addChild(p); bossPips.append(p)
+            for i in 0..<d.maxHits {
+                let p = SKSpriteNode(texture: star ? TreeArt.star(healed: 0) : EnemyArt.oldDrift(mood: 0), size: star ? CGSize(width: 70, height: 70) : CGSize(width: 66, height: 52))
+                p.position = CGPoint(x: (CGFloat(i) - CGFloat(d.maxHits - 1) / 2) * 72, y: -320); addChild(p); bossPips.append(p)
             }
         }
-        for (i, p) in bossPips.enumerated() { p.alpha = i < OldDrift.maxHits - d.hits ? 1 : 0.2 }
+        for (i, p) in bossPips.enumerated() { if star { p.texture = TreeArt.star(healed: i < d.hits ? 5 : 0); p.alpha = i < d.hits ? 1 : 0.6 } else { p.alpha = i < d.maxHits - d.hits ? 1 : 0.2 } }
     }
 
     func sync(_ s: LevelSession) {

@@ -34,6 +34,34 @@ struct Theme {
             return Theme(id: id, skyTop: SKColor(hex: 0x070B22), skyBottom: SKColor(hex: 0x1B2A5C),
                          ground: SKColor(hex: 0x2F7D4F), groundDark: SKColor(hex: 0x1D5A37), groundDetail: Palette.gold,
                          far: SKColor(hex: 0x14224A), mid: SKColor(hex: 0x1F5C3E), near: SKColor(hex: 0x2A6E4A), glow: Palette.gold)
+        case "boughs":
+            return Theme(id: id, skyTop: SKColor(hex: 0x16305A), skyBottom: SKColor(hex: 0x3F7C86),
+                         ground: SKColor(hex: 0x2E8455), groundDark: SKColor(hex: 0x1D5E3B), groundDetail: SKColor(hex: 0x57B77F),
+                         far: SKColor(hex: 0x1F5260), mid: SKColor(hex: 0x5A4038), near: SKColor(hex: 0x1F6B4C), glow: Palette.windowGlow)
+        case "candles":
+            return Theme(id: id, skyTop: SKColor(hex: 0x2B1A3E), skyBottom: SKColor(hex: 0xA3583F),
+                         ground: SKColor(hex: 0x3B7F4A), groundDark: SKColor(hex: 0x285A35), groundDetail: SKColor(hex: 0x6FB06A),
+                         far: SKColor(hex: 0x5B3145), mid: SKColor(hex: 0x5E3A30), near: SKColor(hex: 0x3B5A35), glow: Palette.windowGlow)
+        case "hollow":
+            return Theme(id: id, skyTop: SKColor(hex: 0x22130F), skyBottom: SKColor(hex: 0x4A2C1E),
+                         ground: SKColor(hex: 0x94613A), groundDark: SKColor(hex: 0x6B4227), groundDetail: SKColor(hex: 0xC08A58),
+                         far: SKColor(hex: 0x3A2118), mid: SKColor(hex: 0x55351F), near: SKColor(hex: 0x6B4527), glow: Palette.mint)
+        case "lights":
+            return Theme(id: id, skyTop: SKColor(hex: 0x0B1034), skyBottom: SKColor(hex: 0x3A2C78),
+                         ground: SKColor(hex: 0x27705A), groundDark: SKColor(hex: 0x184C40), groundDetail: SKColor(hex: 0x4DA98A),
+                         far: SKColor(hex: 0x1E2560), mid: SKColor(hex: 0x43344F), near: SKColor(hex: 0x1B5350), glow: Palette.gold)
+        case "frost":
+            return Theme(id: id, skyTop: SKColor(hex: 0x0F2A4A), skyBottom: SKColor(hex: 0x79B4D6),
+                         ground: SKColor(hex: 0x5E9FA8), groundDark: SKColor(hex: 0x3E7784), groundDetail: SKColor(hex: 0xA6DDE2),
+                         far: SKColor(hex: 0x3A6C92), mid: SKColor(hex: 0x5B6A86), near: SKColor(hex: 0x6FA9B5), glow: Palette.ice)
+        case "crown":
+            return Theme(id: id, skyTop: SKColor(hex: 0x060920), skyBottom: SKColor(hex: 0x35246B),
+                         ground: SKColor(hex: 0x2C7A52), groundDark: SKColor(hex: 0x1A5338), groundDetail: SKColor(hex: 0x5FC08A),
+                         far: SKColor(hex: 0x1A1E52), mid: SKColor(hex: 0x3D2E48), near: SKColor(hex: 0x1D5A45), glow: Palette.gold)
+        case "crooked":
+            return Theme(id: id, skyTop: SKColor(hex: 0x12062A), skyBottom: SKColor(hex: 0x4B2378),
+                         ground: SKColor(hex: 0x2A6650), groundDark: SKColor(hex: 0x183F36), groundDetail: SKColor(hex: 0x7FC7A0),
+                         far: SKColor(hex: 0x24103F), mid: SKColor(hex: 0x2D4A4A), near: SKColor(hex: 0x2A5A48), glow: TreeArt.gloomGlow)
         default:
             return Theme(id: "village", skyTop: SKColor(hex: 0x1B2A5C), skyBottom: SKColor(hex: 0x6A5A9E),
                          ground: SKColor(hex: 0xA0673E), groundDark: SKColor(hex: 0x7A4A2A), groundDetail: SKColor(hex: 0xC98A55),

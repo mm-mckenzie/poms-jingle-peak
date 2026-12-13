@@ -13,15 +13,14 @@ func runContentTests() {
             let d = def.data
             for a in d.actors { expect(ActorRegistry.registeredKinds.contains(a.type), "\(id): unknown actor \(a.type)") }
             for s in d.sections {
-                let want: Double = s.power == .rocketSled ? 1 : 0
                 let gift = d.actors.contains { a in
-                    a.type == "powerupGift" && (a.props?["power"] ?? 0) == want && a.at[0] >= s.start[0] - 2 && a.at[0] < s.endX
+                    a.type == "powerupGift" && PowerKind(gift: a.props?["power"]) == s.power && d.progress(a.at) >= d.progress(s.start) - 2 && d.progress(a.at) < (d.climb ? s.endY ?? 0 : s.endX)
                 }
                 expect(gift, "\(id): section at \(s.start) has no matching powerupGift")
             }
             let orn = d.actors.filter { $0.type == "goldenOrnament" }.compactMap { $0.props?["index"] }.sorted()
             expect(orn == [0, 1, 2], "\(id): ornaments indexed 0,1,2 (got \(orn))")
-            expect(def.map.height >= (d.boss ? 12 : 14) && def.map.height <= 40, "\(id): height \(def.map.height)")
+            expect(def.map.height >= (d.boss ? 12 : 14) && def.map.height <= (d.climb ? 340 : 40), "\(id): height \(def.map.height)")
         }
     }
 
@@ -29,7 +28,8 @@ func runContentTests() {
 
     /// Real physics from checkpoint to checkpoint: every stretch can be crossed, every ornament and peppermint
     /// reached, and even the quickest possible run is long enough to be a proper level.
-    for id in worldOne where id != "w1-4" {
+    let worldTwo = (1...7).map { "w2-\($0)" }
+    for id in worldOne + worldTwo where id != "w1-4" && id != "w2-7" {
         test("testPlayable_\(id)") {
             let def = try LevelLoader.load(id: id, dir: dir)
             let r = Reachability.check(def, checkpointsReachable: true), p = Pathfinder.check(def, mints: r.doubtful)
@@ -46,9 +46,9 @@ func runContentTests() {
             expect(def.arrows.count >= 10, "\(id) has only \(def.arrows.count) signposts")
             for a in def.arrows { expect(!def.map.tile(Int(a[0]), Int(a[1])).isSolid, "\(id): signpost buried at \(a)") }
             // Slush shafts: the flood must leave a person far more time than a perfect climb needs.
-            for s in def.data.actors where s.type == "slush" {
+            for s in def.data.actors where s.type == "slush" || s.type == "gloomTide" {
                 let slush = ActorRegistry.make(kind: s.type, at: s.at, props: s.props) as! Slush
-                guard let climb = p.legs.filter({ $0.to > s.at[0] && $0.from <= s.at[0] + (s.props?["w"] ?? 0) }).compactMap(\.seconds).max() else { expect(false, "\(id): no route through the slush at \(s.at)"); continue }
+                guard let climb = p.legs.filter({ l in def.data.climb ? l.path.first!.y < (s.props?["top"] ?? 0) - 1 && l.path.last!.y > s.at[1] + 1 : l.to > s.at[0] && l.from <= s.at[0] + (s.props?["w"] ?? 0) }).compactMap(\.seconds).max() else { expect(false, "\(id): no route through the slush at \(s.at)"); continue }
                 expect(slush.climbTime >= climb * 1.6, "\(id): slush at \(s.at) allows \(slush.climbTime)s, a perfect run takes \(climb)s")
             }
         }
@@ -68,6 +68,21 @@ func runContentTests() {
         for (kind, level) in home {
             expect(seen[level]!.contains(kind), "\(level) has lost its \(kind)")
             for (id, kinds) in seen where id != level && id != "w1-7" { expect(!kinds.contains(kind), "\(kind) belongs to \(level) but is in \(id)") }
+        }
+    }
+    test("testEveryTreeStageHasItsOwnIdeas") {
+        let home = ["bauble": "w2-1", "candle": "w2-2", "skyLantern": "w2-3", "squirrel": "w2-3", "fairyLight": "w2-4", "tangle": "w2-4", "gloomTide": "w2-5", "gloomling": "w2-5"]
+        var seen: [String: Set<String>] = [:]
+        for id in worldTwo where id != "w2-7" {
+            let def = try LevelLoader.load(id: id, dir: dir)
+            expect(def.data.climb, "\(id): the whole world is a climb"); expect(def.data.goal[1] > 200, "\(id): goal at row \(def.data.goal[1])")
+            seen[id] = Set(def.data.actors.map(\.type))
+            expect(def.data.darkRows.isEmpty == (id != "w2-3" && id != "w2-6"), "\(id): darkness belongs inside the trunk")
+            expect(def.data.sections.count == (id == "w2-6" ? 2 : 1), "\(id): power-up stretches")
+        }
+        for (kind, level) in home {
+            expect(seen[level]!.contains(kind) && seen["w2-6"]!.contains(kind), "\(level) or the last branches have lost their \(kind)")
+            for (id, kinds) in seen where id != level && id != "w2-6" { expect(!kinds.contains(kind), "\(kind) belongs to \(level) but is in \(id)") }
         }
     }
     test("testPathfinderRejectsImpossibleJump") {
@@ -133,11 +148,50 @@ func runContentTests() {
         if _filter != nil { print("  boss hits at \(times)s, deaths \(deaths)") }
     }
 
+    test("testW2_7LoadsWithStar") {
+        let w = try LevelLoader.manifest(dir: dir).worlds[2], def = try LevelLoader.load(id: "w2-7", dir: dir)
+        expect(w.levels.map(\.id) == worldTwo, "all seven stages in order")
+        expect(def.data.boss && def.data.checkpoints.isEmpty && def.map.width == 20 && def.map.height == 12)
+        expect(def.data.actors.filter { $0.type == "crookedStar" }.count == 1)
+        for set in CrookedStar.sets { for b in set.bulbs { expect(def.map.tile(Int(b.0), Int(b.1) - 1) != .empty, "bulb at \(b) hangs in mid-air") } }
+    }
+    /// A simple bot that heads for the nearest dark bulb, steps out of beams and whips shards must heal the star.
+    test("testW2_7StarHealable") {
+        let def = try LevelLoader.load(id: "w2-7", dir: dir), s = LevelSession(def: def), T = Tuning.tile
+        let star = s.actors.first { $0 is CrookedStar } as! CrookedStar
+        var prev = InputState(), hitTimes: [Double] = [], won: Double?, deaths = 0, cool = 0.0, jump = 0.0
+        for _ in 0..<Int(150 / Tuning.step) where !s.completed {
+            var inp = InputState(); let b = s.pom.body.box, x = b.center.x, feet = (b.minY / T).rounded()
+            let beams = star.aims + s.actors.filter { $0.alive && $0 is GloomBeam }.map(\.box.center.x)
+            if let a = beams.min(by: { abs($0 - x) < abs($1 - x) }), abs(a - x) < 120 { inp.moveX = (x >= a && x < 18.5 * T) || x < 1.5 * T ? 1 : -1 }
+            else if let g = star.bulbs.filter({ !$0.lit }).min(by: { ($0.box.center - b.center).length < ($1.box.center - b.center).length }) {
+                let row = (g.box.minY / T).rounded()
+                var to = g.box.center.x
+                if row > 6, feet < 4 { to = to < 10 * T ? 4 * T : 16 * T }
+                inp.moveX = abs(to - x) < 14 ? 0 : (to > x ? 1 : -1)
+                if s.pom.body.onGround, row > feet + 1, abs(to - x) < (feet < 4 ? 1.5 : 3.5) * T { jump = 0.4 }
+                if row < feet, abs(to - x) < 30 { inp.moveX = x < 10 * T ? 1 : -1 }
+            }
+            if cool <= 0, s.actors.contains(where: { $0.alive && $0 is GloomShard && ($0.box.center - b.center).length < 130 }) { inp.whipHeld = true; cool = 0.35 }
+            cool -= Tuning.step; if jump > 0 { inp.jumpHeld = true; jump -= Tuning.step }
+            let e = inp.withEdges(previous: prev); prev = inp; s.step(e, dt: Tuning.step)
+            for ev in s.events {
+                if case .bossHit = ev { hitTimes.append(s.time) }
+                if case .bossDefeated = ev { won = s.time }
+                if case .pom(.died) = ev { deaths += 1 }
+            }
+        }
+        let times = hitTimes.map { String(format: "%.1f", $0) }.joined(separator: ", ")
+        expect(won != nil && s.completed, "healed at \(times), deaths \(deaths)"); expect((won ?? 999) < 60, "drags on: \(times)")
+        expect((won ?? 0) > 12, "over too soon: \(times)")
+        if _filter != nil { print("  points healed at \(times)s, deaths \(deaths)") }
+    }
+
     /// A simple bot (hold right, jump before any pit or step) must survive every Rocket Sled dash, avalanches included.
     for id in worldOne + ["w0-4"] {
         test("testSledDashes_\(id)") {
             let def = try LevelLoader.load(id: id, dir: dir)
-            for g in def.data.actors where g.type == "powerupGift" && (g.props?["power"] ?? 0) >= 1 {
+            for g in def.data.actors where g.type == "powerupGift" && PowerKind(gift: g.props?["power"]) == .rocketSled {
                 guard let sec = def.data.sections.first(where: { g.at[0] >= $0.start[0] - 2 && g.at[0] < $0.endX }) else { expect(false, "\(id): sled gift outside a section"); continue }
                 try sledBot(id, from: [g.at[0] - 3, g.at[1]], section: sec)
             }

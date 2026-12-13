@@ -52,21 +52,22 @@ public final class Slush: Actor {
     public var left: Double { spawnBox.center.x - Tuning.tile / 2 }
     public var width: Double { (props["w"] ?? 10) * Tuning.tile }
     var top: Double { (props["top"] ?? 20) * Tuning.tile }
-    static let runUp = 3.0
+    /// How far below the floor it starts. Gloom begins lower, so nobody is caught just looking round.
+    var runUp: Double { kind == "gloomTide" ? 5 : 3 }
     public required init(kind: String, at: Vec2, props: [String: Double]) { super.init(kind: kind, at: at, props: props); reset() }
     /// Seconds until the slush reaches the safe row.
-    var climbTime: Double { ((props["top"] ?? 20) - row + Slush.runUp) / (props["speed"] ?? 2) }
+    var climbTime: Double { ((props["top"] ?? 20) - row + runUp) / (props["speed"] ?? 2) }
     override public func update(dt: Double, world: ActorWorld) {
         super.update(dt: dt, world: world)
         guard !escaped else { return }
         let p = world.pom.body.box, inside = p.center.x > left && p.center.x < left + width
-        if !active { active = inside && p.minY < top - 2 * Tuning.tile && world.pom.isAlive; return }
+        if !active { active = inside && p.minY > spawnBox.minY - 8 && p.minY < top - 2 * Tuning.tile && world.pom.isAlive; return }
         if p.minY >= top - 1 && (world.pom.body.onGround || !inside) { escaped = true; active = false; alive = false; return }
         front = min(top - Tuning.tile, front + (props["speed"] ?? 2) * Tuning.tile * dt)
         if inside && front > p.minY + 24 { world.pom.kill() }
     }
     override public func pomTouched(world: ActorWorld, stomp: Bool) {}
-    override public func reset() { guard !escaped else { alive = false; return }; active = false; alive = true; front = spawnBox.minY - Slush.runUp * Tuning.tile }
+    override public func reset() { guard !escaped else { alive = false; return }; active = false; alive = true; front = spawnBox.minY - runUp * Tuning.tile }
 }
 
 /// Belly-sliding penguin: quick, turns at walls and ledges.

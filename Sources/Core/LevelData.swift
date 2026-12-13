@@ -1,7 +1,9 @@
 import Foundation
 
 public enum PowerKind: String, Codable {
-    case gustScarf, rocketSled
+    case gustScarf, rocketSled, stickyMittens
+    /// What a gift holds, from its `power` property.
+    public init(gift v: Double?) { self = (v ?? 0) >= 2 ? .stickyMittens : ((v ?? 0) >= 1 ? .rocketSled : .gustScarf) }
 }
 
 /// JSON sidecar for a level. Coordinates are tile units, y counted from the bottom.
@@ -20,6 +22,8 @@ public struct LevelData: Codable {
         public var power: PowerKind
         public var start: [Double]
         public var endX: Double
+        /// Climbing levels: the stretch ends at this row (and `endX` is only where the post stands).
+        public var endY: Double?
         public var snow: Double?
     }
 
@@ -37,11 +41,15 @@ public struct LevelData: Codable {
     public var boss: Bool
     /// Column ranges where the lights are out and Pom carries a lantern.
     public var dark: [[Double]]
+    /// The way on is up: progress goes by height instead of distance.
+    public var climb: Bool
+    /// Row ranges where the lights are out (climbing levels).
+    public var darkRows: [[Double]]
     /// Tutorial levels only.
     public var lessons: [Lesson]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, theme, music, snow, start, goal, checkpoints, actors, ropes, sections, boss, dark, lessons
+        case id, name, theme, music, snow, start, goal, checkpoints, actors, ropes, sections, boss, dark, lessons, climb, darkRows
     }
 
     public init(from decoder: Decoder) throws {
@@ -60,6 +68,23 @@ public struct LevelData: Codable {
         boss = try c.decodeIfPresent(Bool.self, forKey: .boss) ?? false
         dark = try c.decodeIfPresent([[Double]].self, forKey: .dark) ?? []
         lessons = try c.decodeIfPresent([Lesson].self, forKey: .lessons) ?? []
+        climb = try c.decodeIfPresent(Bool.self, forKey: .climb) ?? false
+        darkRows = try c.decodeIfPresent([[Double]].self, forKey: .darkRows) ?? []
+    }
+
+    /// How far into the level a spot is, in tiles: the column, or the row when climbing.
+    public func progress(_ at: [Double]) -> Double { climb ? at[1] : at[0] }
+    public func progress(_ p: Vec2) -> Double { (climb ? p.y : p.x) / Tuning.tile }
+    func end(_ s: Section) -> Double { climb ? (s.endY ?? s.start[1]) : s.endX }
+    /// The power-up stretch at this point of the way.
+    public func section(at progress: Double) -> Int? { sections.firstIndex { progress >= self.progress($0.start) && progress < end($0) } }
+    /// The power Pom holds there: the latest gift inside the stretch decides.
+    public func power(at progress: Double) -> PowerKind? {
+        guard let i = section(at: progress) else { return nil }
+        let s = sections[i]
+        let gift = actors.filter { $0.type == "powerupGift" && self.progress($0.at) >= self.progress(s.start) - 2 && self.progress($0.at) <= progress && self.progress($0.at) < end(s) }
+            .max { self.progress($0.at) < self.progress($1.at) }
+        return gift.map { PowerKind(gift: $0.props?["power"]) } ?? s.power
     }
 }
 

@@ -35,6 +35,13 @@ func runTutorialTests() {
         pom.body.box.x = 21 * 64; expect(plan.due(pom)?.title == "20.0")
         var late = LessonPlan([lesson(5), lesson(20)]); expect(late.due(pom)?.title == "20.0" && late.due(pom) == nil, "starting further on skips what's behind")
     }
+    test("testClimbingLessonsStartOnTheirOwnBranch") {
+        func lesson(_ c: Double, _ r: Double) -> Lesson { Lesson(at: [c, r], title: "\(r)", hint: "", lines: []) }
+        var plan = LessonPlan([lesson(5, 1), lesson(5, 12)], climb: true), pom = Pom(at: Vec2(x: 6 * 64, y: 64)); pom.body.onGround = true
+        expect(plan.due(pom)?.title == "1.0"); pom.body.box.y = 6 * 64; expect(plan.due(pom) == nil, "not on the way up")
+        pom.body.box.y = 12 * 64; pom.body.box.x = 2 * 64; expect(plan.due(pom) == nil, "he has to walk over to Nan")
+        pom.body.box.x = 6 * 64; expect(plan.due(pom)?.title == "12.0")
+    }
     test("testLessonsNameTheRightButtons") {
         expect(Lesson.fill("Press {jump}, then {whip}", pad: false) == "Press Space, then C"); expect(Lesson.fill("{jump}{roll}", pad: true) == "ⒶⓍ")
         expect(Set(Lesson.pad.keys) == Lesson.words)
@@ -69,8 +76,8 @@ func runTutorialTests() {
             for (i, l) in d.lessons.enumerated() {
                 let c = Int(l.at[0]), row = Int(l.at[1])
                 for k in c...(c + Int(Lesson.nanAhead) + 1) { expect(def.map.tile(k, row - 1).isSolid && !def.map.tile(k, row).isSolid && !def.map.tile(k, row + 1).isSolid, "\(id) “\(l.title)”: needs level ground at column \(k)") }
-                if i > 0 { expect(l.at[0] - d.lessons[i - 1].at[0] >= 18, "\(id) “\(l.title)” comes too soon after the last") }
-                expect(!d.actors.contains { ($0.at[0] - l.at[0]).magnitude < 4 && ActorRegistry.make(kind: $0.type, at: $0.at, props: $0.props)!.isEnemy }, "\(id) “\(l.title)”: an enemy is too close")
+                if i > 0 { expect(d.climb ? l.at[1] - d.lessons[i - 1].at[1] >= 10 : l.at[0] - d.lessons[i - 1].at[0] >= 18, "\(id) “\(l.title)” comes too soon after the last") }
+                expect(!d.actors.contains { ($0.at[0] - l.at[0]).magnitude < 4 && (!d.climb || ($0.at[1] - l.at[1]).magnitude < 6) && ActorRegistry.make(kind: $0.type, at: $0.at, props: $0.props)!.isEnemy }, "\(id) “\(l.title)”: an enemy is too close")
                 expect((2...6).contains(l.lines.count), "\(id) “\(l.title)” has \(l.lines.count) lines")
                 expect(!l.hint.isEmpty && l.hint.count <= 62, "\(id) “\(l.title)”: hint is \(l.hint.count) letters")
                 for pad in [false, true] {
@@ -81,7 +88,7 @@ func runTutorialTests() {
             for a in d.actors { taught.insert(a.type) }; for r in d.ropes { taught.insert(r.kind) }
             for s in d.sections { taught.insert(s.power.rawValue) }
             for c in 0..<def.map.width { for row in 0..<def.map.height { taught.insert(String(def.map.tile(c, row).rawValue)) } }
-            if !d.dark.isEmpty { taught.insert("dark") }
+            if !d.dark.isEmpty || !d.darkRows.isEmpty { taught.insert("dark") }
         }
     }
     /// Whatever the real levels use has to appear in the tutorial first.
@@ -90,8 +97,8 @@ func runTutorialTests() {
             let def = try LevelLoader.load(id: l.id, dir: dir), d = def.data
             var used = Set(d.actors.map(\.type)).union(d.ropes.map(\.kind)).union(d.sections.map(\.power.rawValue))
             for c in 0..<def.map.width { for row in 0..<def.map.height { used.insert(String(def.map.tile(c, row).rawValue)) } }
-            if !d.dark.isEmpty { used.insert("dark") }
-            used.remove("oldDrift")                 // the fight itself stays a surprise
+            if !d.dark.isEmpty || !d.darkRows.isEmpty { used.insert("dark") }
+            used.remove("oldDrift"); used.remove("crookedStar")   // the fight itself stays a surprise
             expect(used.isSubset(of: taught), "\(l.id) uses things nobody has taught: \(used.subtracting(taught).sorted())")
         } }
     }

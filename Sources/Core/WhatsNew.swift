@@ -1,11 +1,11 @@
 /// The "you've been updated" card. Rewrite `name` and `lines` for every release (a test checks `version`).
 public enum WhatsNew {
-    public static let version = "1.1.7"
-    public static let name = "1.1 Patch 7"
+    public static let version = "1.2.0"
+    public static let name = "1.2: The Great Tree"
     public static let lines = [
-        "Snowman School is fully optional, and all five levels are open from the start",
-        "Pick any lesson you like, in any order, or go straight to Jingle Peak",
-        "Switch worlds on the map with ↑ ↓, or click the arrows at the bottom",
+        "World 2 is here! Climb the giant Christmas tree and heal the crooked star",
+        "Six climbing stages, a new boss, and a new power-up: the Sticky Mittens",
+        "New lesson in Snowman School: Tree Climbing (optional, as always)",
     ]
 
     /// True on the first start after the updater swapped the game. `staged` is the version of the copy it prepared

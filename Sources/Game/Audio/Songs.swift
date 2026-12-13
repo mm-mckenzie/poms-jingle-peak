@@ -35,6 +35,13 @@ enum Songs {
         "toyworks": Spec(key: 62, chords: [(0, true), (5, true), (10, false), (3, false), (8, false), (5, true), (7, false), (0, true)], bpm: 126, seed: 97, sleigh: false, drums: true, density: 2),
         "summit":   Spec(key: 64, chords: [(0, false), (7, false), (9, true), (4, true), (5, false), (0, false), (5, false), (7, false)], bpm: 148, seed: 103, sleigh: true, drums: true, density: 2),
         "boss":    Spec(key: 64, chords: [(0, true), (8, false), (10, false), (7, false), (0, true), (8, false), (5, true), (7, false)], bpm: 152, seed: 67, sleigh: true, drums: true, density: 2),
+        "boughs":   Spec(key: 65, chords: [(0, false), (5, false), (2, true), (7, false), (0, false), (9, true), (2, true), (7, false)], bpm: 124, seed: 211, sleigh: true, drums: true, density: 1),
+        "candles":  Spec(key: 62, chords: [(0, true), (3, false), (10, false), (5, false), (0, true), (8, false), (3, false), (7, false)], bpm: 112, seed: 223, sleigh: true, drums: false, density: 2),
+        "hollow":   Spec(key: 55, chords: [(0, true), (5, true), (8, false), (3, false), (0, true), (10, false), (8, false), (7, false)], bpm: 100, seed: 227, sleigh: false, drums: true, density: 1),
+        "lights":   Spec(key: 69, chords: [(0, false), (4, true), (5, false), (7, false), (9, true), (5, false), (2, true), (7, false)], bpm: 138, seed: 229, sleigh: true, drums: true, density: 2),
+        "frost":    Spec(key: 64, chords: [(0, true), (10, false), (8, false), (10, false), (0, true), (3, false), (5, true), (7, false)], bpm: 132, seed: 233, sleigh: true, drums: true, density: 1),
+        "crown":    Spec(key: 67, chords: [(0, false), (9, true), (5, false), (2, true), (4, true), (9, true), (5, false), (7, false)], bpm: 150, seed: 239, sleigh: true, drums: true, density: 2),
+        "crooked":  Spec(key: 61, chords: [(0, true), (1, false), (8, false), (7, false), (0, true), (5, true), (1, false), (7, false)], bpm: 144, seed: 241, sleigh: false, drums: true, density: 2),
         "ending":  Spec(key: 60, chords: [(0, false), (5, false), (7, false), (0, false), (9, true), (5, false), (7, false), (0, false)], bpm: 100, seed: 79, sleigh: true, drums: false, density: 1),
     ]
 

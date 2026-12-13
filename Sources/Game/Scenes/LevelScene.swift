@@ -39,7 +39,7 @@ final class LevelScene: GameScene {
     init(router: SceneRouter, id: String, def: LevelDefinition, test: TestRun? = nil) {
         levelId = id; self.test = test
         session = LevelSession(def: def)
-        lessons = LessonPlan(def.data.lessons)
+        lessons = LessonPlan(def.data.lessons, climb: def.data.climb)
         theme = Theme.named(def.data.theme)
         super.init(router: router)
         if let a = router.options.startAt, a.count == 2 {
@@ -50,7 +50,7 @@ final class LevelScene: GameScene {
             session.invincible = test.invincible
             if let c = test.checkpoint { session.begin(atCheckpoint: c) }
         }
-        if let h = router.options.bossHits { (session.actors.first { $0 is OldDrift } as? OldDrift)?.hits = h }
+        if let h = router.options.bossHits { (session.actors.first { $0 is Boss } as? Boss)?.hits = h }
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -66,12 +66,12 @@ final class LevelScene: GameScene {
 
         tileLayer = TileLayer(map: session.map, theme: theme)
         world.addChild(tileLayer)
-        var avoid = Set<Int>()
-        for a in session.def.data.actors { avoid.insert(Int(a.at[0])) }
-        for c in session.def.data.checkpoints { avoid.insert(Int(c[0])) }
-        avoid.insert(Int(session.def.data.goal[0])); avoid.insert(Int(session.def.data.start[0]))
-        for l in lessons.lessons { for c in 0...Int(Lesson.nanAhead) + 1 { avoid.insert(Int(l.at[0]) + c) } }
-        world.addChild(PropArt.decorate(map: session.map, theme: theme, avoid: avoid))
+        let d = session.def.data
+        var busy = d.actors.map(\.at) + d.checkpoints + [d.goal, d.start]
+        for l in lessons.lessons { for c in 0...Int(Lesson.nanAhead) + 1 { busy.append([l.at[0] + Double(c), l.at[1]]) } }
+        let columns = Set(busy.map { Int($0[0]) }), cells = Set(busy.flatMap { b in [0, 1].map { Int(b[0]) * 1000 + Int(b[1]) - $0 } })
+        // When climbing, the same column is used over and over, so only the spot itself counts.
+        world.addChild(PropArt.decorate(map: session.map, theme: theme) { c, r in d.climb ? cells.contains(c * 1000 + r) : columns.contains(c) })
         drawTracks()
         world.addChild(Guides.arrows(session.def)); world.addChild(Guides.powerEnds(session))
         if session.isBoss { world.addChild(cues) }
@@ -84,7 +84,7 @@ final class LevelScene: GameScene {
         pomNode.effectsLayer = effects; pomNode.zPosition = 30
         world.addChild(pomNode)
         router.audio?.playMusic(session.def.data.music)
-        if session.isBoss {
+        if session.actors.contains(where: { $0 is OldDrift }) {
             let star = SKSpriteNode(texture: EnemyArt.treeStar(lit: false), size: CGSize(width: 140, height: 140))
             star.position = CGPoint(x: session.map.pixelWidth / 2, y: session.map.pixelHeight - 130)
             star.zPosition = 5; world.addChild(star); treeStar = star
@@ -95,6 +95,7 @@ final class LevelScene: GameScene {
     /// After the last hit: Pom walks to Old Drift, gives him a present, and the treetop star lights up.
     func victoryInput(dt: Double) -> InputState {
         var inp = InputState()
+        if let star = session.actors.first(where: { $0 is CrookedStar }) { return healing(star, dt: dt) }
         guard let vt = victoryT, let drift = session.actors.first(where: { $0.kind == "oldDrift" }) else { return inp }
         victoryT = vt + dt
         let dx = drift.box.center.x - session.pom.body.box.center.x
@@ -117,6 +118,24 @@ final class LevelScene: GameScene {
         return inp
     }
 
+    /// After the last set: the star sinks down, Pom ties his scarf round the crack, and it shines.
+    private func healing(_ star: Actor, dt: Double) -> InputState {
+        var inp = InputState(); guard let vt = victoryT else { return inp }
+        victoryT = vt + dt
+        let dx = star.box.center.x - session.pom.body.box.center.x
+        if abs(dx) > 1.4 * Tuning.tile { inp.moveX = dx > 0 ? 0.6 : -0.6 } else { inp.moveX = 0 }
+        if vt < 1.8 && vt + dt >= 1.8, let n = actorNodes[ObjectIdentifier(star)] {
+            let b = SKSpriteNode(texture: TreeArt.bandage(), size: CGSize(width: 110, height: 51)); b.position.y = -34; b.zPosition = 2; b.setScale(2.4); b.alpha = 0; n.addChild(b)
+            b.run(.group([.scale(to: 1, duration: 0.35), .fadeIn(withDuration: 0.2)])); router.audio?.play(.menuSelect)
+        }
+        if vt < 2.6 && vt + dt >= 2.6 {
+            router.audio?.play(.ornament); Snow.setIntensity(snow, 0.8)
+            for k in 0..<4 { let r = SKShapeNode(circleOfRadius: 60); r.strokeColor = Palette.gold; r.lineWidth = 14; r.position = CGPoint(x: star.box.center.x, y: star.box.center.y); r.zPosition = 9; r.alpha = 0; effects.addChild(r)
+                r.run(.sequence([.wait(forDuration: Double(k) * 0.22), .fadeAlpha(to: 0.9, duration: 0.05), .group([.scale(to: 14, duration: 1.1), .fadeOut(withDuration: 1.1)]), .removeFromParent()])) }
+            sparkleBurst(at: star.box.center, color: Palette.gold)
+        }
+        return inp
+    }
 
     override func tick(input: InputState, dt: Double) {
         t += dt
@@ -137,8 +156,8 @@ final class LevelScene: GameScene {
         }
         if (input.pausePressed || pauseClicked) && completeTimer == nil { setPaused(!isPausedGame); return }
         if isPausedGame { (pauseOverlay as? PauseOverlay)?.tick(input: input, confirm: router.input.confirmPressed, back: router.input.backPressed); return }
-        if router.options.defeatBoss, victoryT == nil, t > 1.0, let d = session.actors.first(where: { $0 is OldDrift }) as? OldDrift, !d.isBeaten {
-            d.hits = OldDrift.maxHits - 1; d.hit(world: session)   // debug: --defeat-boss
+        if router.options.defeatBoss, victoryT == nil, t > 1.0, let d = session.actors.first(where: { $0 is Boss }) as? Boss, !d.isBeaten {
+            d.hits = d.maxHits - 1; d.hit(world: session)   // debug: --defeat-boss
             handle([.bossDefeated])   // hit() emitted outside step(), so deliver the event here
         }
         session.step(victoryT != nil ? victoryInput(dt: dt) : input, dt: dt)
@@ -166,7 +185,7 @@ final class LevelScene: GameScene {
             case .bossDefeated:
                 victoryT = 0
                 // Clear the remaining hazards so the celebration is safe.
-                for a in session.actors where a.kind == "fallingIcicle" || a.kind == "giantSnowball" { a.alive = false }
+                for a in session.actors where ["fallingIcicle", "giantSnowball", "gloomShard", "gloomBeam"].contains(a.kind) { a.alive = false }
             case .pom(.smashed): smashed.append(contentsOf: [])
             case .respawned:
                 for (id, n) in actorNodes where !session.actors.contains(where: { ObjectIdentifier($0) == id }) { n.removeFromParent(); actorNodes[id] = nil }
@@ -197,13 +216,14 @@ final class LevelScene: GameScene {
         pomNode.sync(session.pom, events: events, dt: dt)
         let loaded = (session.pom.flight?.wait ?? 0) > 0      // tucked inside a cannon
         pomNode.isHidden = loaded || session.pom.state == .dead && session.deathTimer != nil && Int(t * 10) % 2 == 0
-        let camX = cam.position.x
+        let camX = cam.position.x, camY = cam.position.y, climb = session.def.data.climb
         for a in session.actors {
             let id = ObjectIdentifier(a)
             let n: SKNode
-            if let existing = actorNodes[id] { n = existing } else { n = ActorViews.make(a); world.addChild(n); actorNodes[id] = n }
+            if let existing = actorNodes[id] { n = existing } else { n = ActorViews.make(a, tree: climb); world.addChild(n); actorNodes[id] = n }
             // Nothing to animate (or draw) well outside the view.
-            let far = a.kind != "avalanche" && a.kind != "slush" && (CGFloat(a.box.maxX) < camX - 1100 || CGFloat(a.box.minX) > camX + 1100)
+            let far = a.kind != "avalanche" && !(a is Slush) && (CGFloat(a.box.maxX) < camX - 1100 || CGFloat(a.box.minX) > camX + 1100
+                || climb && (CGFloat(a.box.maxY) < camY - 800 || CGFloat(a.box.minY) > camY + 800))
             n.isPaused = far
             if far { n.isHidden = true; continue }
             n.isHidden = false
@@ -211,13 +231,13 @@ final class LevelScene: GameScene {
             if let g = a as? PowerupGift { n.alpha = session.pom.power == g.power ? 0.25 : 1 }   // already yours
         }
         for (i, r) in session.ropes.enumerated() {
-            let far = abs(CGFloat(r.anchor.x) - camX) > 1300
+            let far = abs(CGFloat(r.anchor.x) - camX) > 1300 || climb && abs(CGFloat(r.anchor.y) - camY) > 1300
             ropeNodes[i].isHidden = far
             if !far { ropeNodes[i].sync(r, t: t) }
         }
         let bounds = CGSize(width: session.map.pixelWidth, height: session.map.pixelHeight)
         cam.position = camCtl.update(target: session.pom.body.box.center, facing: session.pom.facing,
-                                     sled: session.pom.power == .rocketSled, bounds: bounds, dt: dt)
+                                     sled: session.pom.power == .rocketSled, climb: climb, bounds: bounds, dt: dt)
         if shake > 0 {
             shake = max(0, shake - dt)
             cam.position.x += CGFloat(sin(t * 70) * 14 * shake / 0.35); cam.position.y += CGFloat(cos(t * 57) * 10 * shake / 0.35)
@@ -230,7 +250,10 @@ final class LevelScene: GameScene {
         if abs(target - snowLevel) > 0.01 { snowLevel += (target - snowLevel) * min(1, dt * 1.5); Snow.setIntensity(snow, snowLevel) }
         syncDarkness(dt: dt)
         hud.sync(session)
-        if let d = session.actors.first(where: { $0 is OldDrift }) as? OldDrift { hud.syncBoss(d); cues.sync(session, d, t: t) }
+        if let d = session.actors.first(where: { $0 is Boss }) as? Boss {
+            hud.syncBoss(d)
+            if let o = d as? OldDrift { cues.sync(session, o, t: t) } else if let o = d as? CrookedStar { cues.sync(session, o, t: t) }
+        }
         if let p = session.pom.power { lastPower = p }
         hud.prompt.sync(session, t: t, pad: router.input.hasController, lesson: lessons.current)
     }
@@ -238,14 +261,14 @@ final class LevelScene: GameScene {
     /// Cables behind gondolas and dotted trails for stars and trains, so their routes can be read ahead of time.
     func drawTracks() {
         trackNode.zPosition = 1; world.addChild(trackNode)
-        for p in session.platforms where !(p is Twinkle) {
+        for p in session.platforms where !(p is Twinkle) && !(p is Bauble) {
             let path = CGMutablePath(), n = 48
             let lift: CGFloat = p is Gondola || p.kind == "cableCar" ? 93 : (p.kind == "toyTrain" ? -22 : -10)
             for k in 0...n {
                 let h = p.trackPoint(Double(k) / Double(n)), q = CGPoint(x: CGFloat(h.x), y: CGFloat(h.y) + lift)
                 if k == 0 { path.move(to: q) } else { path.addLine(to: q) }
             }
-            let dotted = p.kind == "rideStar"
+            let dotted = p.kind == "rideStar" || p.kind == "skyLantern"
             let line = SKShapeNode(path: dotted ? path.copy(dashingWithPhase: 0, lengths: [3, 22]) : path)
             line.strokeColor = dotted ? Palette.gold.withAlphaComponent(0.7) : Palette.outline.withAlphaComponent(0.75)
             line.lineWidth = dotted ? 7 : 5; line.lineCap = .round
@@ -254,9 +277,10 @@ final class LevelScene: GameScene {
     }
 
     func syncDarkness(dt: Double) {
-        guard !session.def.data.dark.isEmpty else { return }
-        let x = session.pom.body.box.center.x / Tuning.tile
-        let want: CGFloat = session.def.data.dark.contains { x >= $0[0] && x < $0[1] } ? 0.93 : 0
+        let data = session.def.data
+        guard !data.dark.isEmpty || !data.darkRows.isEmpty else { return }
+        let x = data.climb ? session.pom.body.box.center.y / Tuning.tile : session.pom.body.box.center.x / Tuning.tile
+        let want: CGFloat = (data.climb ? data.darkRows : data.dark).contains { x >= $0[0] && x < $0[1] } ? 0.93 : 0
         if darkness == nil {
             let d = SKSpriteNode(texture: UIArt.lantern(), size: CGSize(width: 3000, height: 3000)); d.zPosition = 60; d.alpha = want; world.addChild(d); darkness = d
         }

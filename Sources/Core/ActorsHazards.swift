@@ -8,7 +8,7 @@ final class WindZone: Actor {
         let w = (props["w"] ?? 1) * Tuning.tile, h = (props["h"] ?? 4) * Tuning.tile
         box = AABB(x: at.x - Tuning.tile / 2, y: at.y, w: w, h: h)
     }
-    override func lift(for b: AABB) -> Double { b.intersects(box) ? (props["lift"] ?? 5200) : 0 }
+    override func lift(for b: AABB, clock: Double) -> Double { b.intersects(box) ? (props["lift"] ?? 5200) : 0 }
     override func reset() {}
 }
 
@@ -63,7 +63,7 @@ final class FallingIcicle: Actor {
         switch phase {
         case .hanging:
             let p = world.pom.body.box
-            if abs(p.center.x - box.center.x) < 2 * Tuning.tile && p.maxY < box.maxY { phase = .shaking(0.4) }
+            if abs(p.center.x - box.center.x) < 2 * Tuning.tile && p.maxY < box.maxY && box.maxY - p.maxY < 14 * Tuning.tile { phase = .shaking(0.4) }
         case .shaking(let t):
             phase = t - dt <= 0 ? .falling : .shaking(t - dt)
         case .falling:

@@ -20,9 +20,9 @@ final class TestPanelScene: GameScene {
         addMenuBackdrop(to: self, theme: "toyworks")
         let p = UIArt.panel(CGSize(width: 940, height: 560)); p.position = CGPoint(x: 640, y: 370); p.zPosition = 10; addChild(p)
         let title = UIArt.label("Test Panel", size: 56, color: Palette.gold); title.position = CGPoint(x: 640, y: 580); title.zPosition = 11; addChild(title)
-        for w in router.manifest?.worlds ?? [] { for (i, l) in w.levels.enumerated() {
+        for (n, w) in (router.manifest?.worlds ?? []).enumerated() { for (i, l) in w.levels.enumerated() {
             guard let d = try? LevelLoader.load(id: l.id, dir: router.resources) else { continue }
-            ids.append(l.id); names.append("\(w.isTutorial ? "School " : "")\(i + 1). \(d.data.name)"); checkpoints.append(d.data.checkpoints.count)
+            ids.append(l.id); names.append("\(w.isTutorial ? "School " : (n > 1 ? "Tree " : ""))\(i + 1). \(d.data.name)"); checkpoints.append(d.data.checkpoints.count)
         } }
         list = MenuNode(items: rows(), fontSize: 36, spacing: 70)
         list.position = CGPoint(x: 640, y: 490); list.zPosition = 11; list.audio = router.audio; addChild(list)

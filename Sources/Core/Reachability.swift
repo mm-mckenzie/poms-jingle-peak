@@ -53,22 +53,19 @@ public enum Reachability {
         }
         let springs = Set(data.actors.filter { $0.type == "marshmallow" && $0.at.count >= 2 }.map { [Int($0.at[0]), Int($0.at[1])] })
         let ropes = data.ropes.filter { $0.at.count >= 2 }
-        let zones = data.actors.filter { $0.type == "windZone" && $0.at.count >= 2 }
+        let zones = data.actors.filter { ($0.type == "windZone" || $0.type == "candle") && $0.at.count >= 2 }
 
-        let gifts: [(x: Double, power: PowerKind)] = data.actors
-            .filter { $0.type == "powerupGift" && !$0.at.isEmpty }
-            .map { (x: $0.at[0], power: ($0.props?["power"] ?? 0) >= 1 ? PowerKind.rocketSled : .gustScarf) }
-            .sorted { $0.x < $1.x }
-        func ctx(_ c: Int) -> Ctx {
-            if let s = data.sections.first(where: { Double(c) >= $0.start[0] && Double(c) < $0.endX }) {
-                // The latest gift at or before this column decides the power (a second gift switches it).
-                let gift = gifts.last { $0.x >= s.start[0] - 2 && $0.x <= Double(c) && $0.x < s.endX }
-                let power = gift?.power ?? s.power
-                return power == .gustScarf ? Ctx(maxUp: 6, bonus: 9, sled: false, scarf: true)
-                                           : Ctx(maxUp: 3, bonus: 3, sled: true, scarf: false)
+        let powers = (0...(data.climb ? map.height : map.width) + 3).map { data.power(at: Double($0)) }
+        func ctx(_ c: Int, _ r: Int) -> Ctx {
+            // The latest gift at or before this spot decides the power (a second gift switches it).
+            switch powers[min(powers.count - 1, max(0, data.climb ? r : c))] {
+            case .gustScarf: return Ctx(maxUp: 6, bonus: 9, sled: false, scarf: true)
+            case .rocketSled: return Ctx(maxUp: 3, bonus: 3, sled: true, scarf: false)
+            case .stickyMittens, nil: return Ctx(maxUp: 3, bonus: 1, sled: false, scarf: false)
             }
-            return Ctx(maxUp: 3, bonus: 1, sled: false, scarf: false)
         }
+        /// No need to look further down than this for places to land.
+        let drop = data.climb ? 14 : map.height
         func solid(_ c: Int, _ r: Int, _ x: Ctx) -> Bool {
             let t = map.tile(c, r)
             if x.sled && t == .breakable { return false }
@@ -109,7 +106,7 @@ public enum Reachability {
 
         // Start: first standable cell at or below the start tile.
         let sc = Int(data.start[0]); var sr = Int(data.start.count > 1 ? data.start[1] : 0)
-        while sr > 0 && !standable(sc, sr, ctx(sc)) { sr -= 1 }
+        while sr > 0 && !standable(sc, sr, ctx(sc, sr)) { sr -= 1 }
 
         var seen: Set<Node> = [.ground(sc, sr)]
         var queue: [Node] = [.ground(sc, sr)]
@@ -119,13 +116,13 @@ public enum Reachability {
 
         /// Jump/fall edges from a launch point to standable cells.
         func jumpsFrom(_ c: Int, _ r: Int, checkArc: Bool, spring: Bool = false) {
-            let x = spring ? Ctx(maxUp: 6, bonus: 4, sled: false, scarf: false) : ctx(c)
+            let x = spring ? Ctx(maxUp: 6, bonus: 4, sled: false, scarf: false) : ctx(c, r)
             let maxDx = (reach(-3, x) ?? 8)
             for c2 in max(0, c - maxDx)...min(map.width - 1, c + maxDx) {
-                for r2 in max(0, r - map.height)...min(map.height + 1, r + x.maxUp) {
+                for r2 in max(0, r - drop)...min(map.height + 1, r + x.maxUp) {
                     if c2 == c && r2 == r { continue }
                     guard let rr = reach(r2 - r, x), abs(c2 - c) <= rr else { continue }
-                    guard standable(c2, r2, ctx(c2)) || standable(c2, r2, x) else { continue }
+                    guard standable(c2, r2, ctx(c2, r2)) || standable(c2, r2, x) else { continue }
                     if checkArc && !arcClear(c, r, c2, r2, x) { continue }
                     visit(.ground(c2, r2))
                 }
@@ -143,8 +140,8 @@ public enum Reachability {
                 }
             }
             // Wind zones lift Pom when the scarf is active.
-            if x.scarf {
-                for z in zones {
+            if x.scarf || data.climb {
+                for z in zones where x.scarf || z.type == "candle" {
                     let zc = Int(z.at[0]), zr = Int(z.at[1])
                     let w = Int(z.props?["w"] ?? 1), h = Int(z.props?["h"] ?? 4)
                     let near = c >= zc - 3 && c < zc + w + 3 && r <= zr + h && r >= zr - 2
@@ -162,7 +159,7 @@ public enum Reachability {
                 for dir in [-1, 1] {
                     var c2 = c + dir
                     while abs(c2 - c) <= 12, c2 >= 0, c2 < map.width {
-                        let x = ctx(c2)
+                        let x = ctx(c2, r)
                         if solid(c2, r, x) || map.tile(c2, r) == .spikes || !(solid(c2, r - 1, x) || map.tile(c2, r - 1) == .oneWay) { break }
                         if standable(c2, r, x) { visit(.ground(c2, r)); break }
                         c2 += dir
@@ -176,7 +173,7 @@ public enum Reachability {
                 let rp = ropes[i]; let rc = Int(rp.at[0]); let tipRow = Int(rp.at[1]) - Int(rp.length.rounded())
                 let span = Int(rp.length.rounded()) + 5
                 for c2 in max(0, rc - span)...min(map.width - 1, rc + span) {
-                    for r2 in max(0, tipRow - map.height)...(tipRow + 3) where standable(c2, r2, ctx(c2)) { visit(.ground(c2, r2)) }
+                    for r2 in max(0, tipRow - drop)...(tipRow + 3) where standable(c2, r2, ctx(c2, r2)) { visit(.ground(c2, r2)) }
                 }
                 for (j, o) in ropes.enumerated() where j != i && o.kind == "swing" {
                     let oTip = Int(o.at[1]) - Int(o.length.rounded())
@@ -185,7 +182,7 @@ public enum Reachability {
                 jumpsFrom(rc, tipRow, checkArc: false)
             case .air(let c, let r):
                 for c2 in max(0, c - 12)...min(map.width - 1, c + 12) {
-                    for r2 in max(0, r - map.height)...(r + 1) where standable(c2, r2, ctx(c2)) || standable(c2, r2, ctx(c)) {
+                    for r2 in max(0, r - drop)...(r + 1) where standable(c2, r2, ctx(c2, r2)) || standable(c2, r2, ctx(c, r)) {
                         visit(.ground(c2, r2))
                     }
                 }
@@ -213,7 +210,7 @@ public enum Reachability {
         func itemReachable(_ at: [Double]) -> Bool {
             let c = Int(at[0]), r = Int(at.count > 1 ? at[1] : 0)
             for (gc, gr) in grounds {
-                let up = ctx(gc).maxUp + 1
+                let up = ctx(gc, gr).maxUp + 1
                 if abs(c - gc) <= 3 && r - gr <= up && r - gr >= -1 { return true }
             }
             for (oc, or) in others where abs(c - oc) <= 2 && abs(r - or) <= 2 { return true }
@@ -228,6 +225,7 @@ public enum Reachability {
             unreachableOrnaments: ornaments.filter { !itemReachable($0.at) }.map { Int($0.props?["index"] ?? 0) }.sorted(),
             unreachablePeppermintCount: mints.filter { !itemReachable($0.at) }.count,
             totalPeppermints: mints.count,
-            doubtful: mints.filter { !itemReachable($0.at) }.map(\.at))
+            // Walls he can climb with the mittens aren't modelled here, so leave those to the Pathfinder.
+            doubtful: mints.filter { !itemReachable($0.at) || data.power(at: data.progress($0.at)) == .stickyMittens }.map(\.at))
     }
 }

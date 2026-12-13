@@ -9,7 +9,7 @@ public enum PomState: Equatable {
 }
 
 public enum PomEvent: Equatable {
-    case jumped, doubleJumped, landed, rolled, whipped, bounced, hurt, died, grabbedRope, releasedRope, loaded, fired
+    case jumped, doubleJumped, wallJumped, landed, rolled, whipped, bounced, hurt, died, grabbedRope, releasedRope, loaded, fired
     case smashed(Int)
 }
 
@@ -26,6 +26,10 @@ public struct Pom {
     public var puffUsed = false
     public var whipTimer: Double = 0
     public var gliding = false
+    /// Sticky Mittens: which side he is holding on to (-1 left, 1 right, 0 not at all).
+    public private(set) var clinging = 0.0
+    /// While positive he is still flying off the wall he sprang from.
+    var wallLockTimer: Double = 0
     /// Set by the session for the current step; Pom never smashes on his own.
     var coyoteTimer: Double = 0
     var bufferTimer: Double = 0
@@ -165,6 +169,8 @@ public struct Pom {
         if regrabTimer > 0 { regrabTimer -= dt }
         if noReachTimer > 0 { noReachTimer -= dt }
         if popperTimer > 0 { popperTimer -= dt }
+        if wallLockTimer > 0 { wallLockTimer -= dt }
+        clinging = 0
         if let f = flight, state != .dead { stepFlight(f, rawInput, dt: dt, map: &map, ev: &ev); return ev }
         let reaching = rawInput.moveY > 0.5            // holding W/Up: stretch out for nearby ropes
         // Up next to a rope grabs it straight from the ground instead of jumping.
@@ -226,8 +232,8 @@ public struct Pom {
             facing = 1
             body.vel.x = min(Tuning.sledSpeed, body.vel.x + Tuning.sledAccel * dt)
         } else if !isRolling || !body.onGround {
-            if mx != 0 && !isRolling { facing = mx > 0 ? 1 : -1 }
-            let target = mx * Tuning.runMax
+            if mx != 0 && !isRolling && wallLockTimer <= 0 { facing = mx > 0 ? 1 : -1 }
+            let target = (wallLockTimer > 0 ? facing : mx) * Tuning.runMax
             let ice = body.onGround && body.groundTile == .ice
             var accel: Double
             if !body.onGround { accel = Tuning.airAccel }
@@ -257,12 +263,22 @@ public struct Pom {
             puffUsed = true; jumping = true; bufferTimer = 0
             ev.append(.doubleJumped)
         }
+        // Sticky Mittens: lean on a wall to hold on, jump to spring away from it
+        if power == .stickyMittens && !body.onGround && !isRolling && wallLockTimer <= 0 {
+            let side = wall(map, leaning: mx)
+            if side != 0 && bufferTimer > 0 && coyoteTimer <= 0 {
+                facing = -side; body.vel = Vec2(x: facing * Tuning.wallJumpX, y: Tuning.wallJumpY)
+                wallLockTimer = Tuning.wallLock; jumping = true; bufferTimer = 0
+                ev.append(.wallJumped)
+            } else if side != 0 && mx * side > 0 && body.vel.y <= 0 { clinging = side }
+        }
         if jumping && !input.jumpHeld && body.vel.y > 0 { body.vel.y *= Tuning.jumpCutMul; jumping = false }
         if body.vel.y <= 0 { jumping = false }
 
         // Gravity, wind, glide
         body.vel.y = max(-Tuning.maxFall, body.vel.y - Tuning.gravity * dt)
         if !body.onGround { body.vel.y += windLift * dt }
+        if clinging != 0 { body.vel.y = max(body.vel.y, -Tuning.clingSlide) }
         gliding = false
         if power == .gustScarf && !body.onGround && input.jumpHeld && body.vel.y < -Tuning.scarfGlideFall {
             body.vel.y = -Tuning.scarfGlideFall; gliding = true
@@ -277,6 +293,15 @@ public struct Pom {
         for _ in r.smashed { ev.append(.smashed(1)) }
         if r.landed && !wasGround { ev.append(.landed) }
         if r.touchedSpikes { hurt() }
+    }
+
+    /// The side with a wall within a hand's reach of his middle (the one he leans toward first), or 0.
+    func wall(_ map: TileMap, leaning mx: Double) -> Double {
+        for side in mx < 0 ? [-1.0, 1] : [1.0, -1] {
+            let col = Int(floor((side > 0 ? body.box.maxX + 6 : body.box.minX - 6) / Tuning.tile))
+            if col >= 0, col < map.width, map.tile(col, Int(floor(body.box.center.y / Tuning.tile))).isSolid { return side }
+        }
+        return 0
     }
 
     mutating func startRoll() {

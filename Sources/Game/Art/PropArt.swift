@@ -68,12 +68,12 @@ enum PropArt {
         }
     }
 
-    /// Decorates surfaces of the map for a theme. Skips columns listed in `avoid`.
-    static func decorate(map: TileMap, theme: Theme, avoid: Set<Int>) -> SKNode {
+    /// Decorates surfaces of the map for a theme. Skips the cells `avoid` names.
+    static func decorate(map: TileMap, theme: Theme, avoid: (Int, Int) -> Bool) -> SKNode {
         let root = SKNode()
         for c in 1..<(map.width - 1) {
             for r in 1..<map.height where map.tile(c, r - 1).isSolid && map.tile(c, r) == .empty && map.tile(c, r + 1) == .empty {
-                if avoid.contains(c) { continue }
+                if avoid(c, r) { continue }
                 let roll = hash2(c, r, 42)
                 guard roll < 0.2 else { continue }
                 let v = Int(hash2(c, r, 5) * 12)
@@ -83,7 +83,9 @@ enum PropArt {
                 case "woods": node = [candyCane(), pine(), candyCane(), present(v), wreathSign()][v % 5]
                 case "toyworks": node = [present(v), bauble(v), present(v + 1), lamp()][v % 4]
                 case "ridge", "summit": node = [pine(), lamp(), present(v), candyCane()][v % 4]
-                case "treetop": node = [bauble(v), present(v), bauble(v + 1)][v % 3]
+                case "hollow": node = [crystal(0), present(v), lamp()][v % 3]
+                case "boughs", "candles", "lights", "frost", "crown": node = [bauble(v), candyCane(), present(v), bauble(v + 1)][v % 4]
+                case "treetop", "crooked": node = [bauble(v), present(v), bauble(v + 1)][v % 3]
                 default: node = [candyCane(), present(v), lamp(), pine(), present(v + 1)][v % 5]
                 }
                 node.position = CGPoint(x: (Double(c) + 0.2 + hash2(c, r, 9) * 0.6) * Tuning.tile, y: Double(r) * Tuning.tile - 4)

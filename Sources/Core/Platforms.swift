@@ -25,6 +25,11 @@ public class Platform: Actor {
         let wave = (props["wave"] ?? 0) * sin(s * .pi * 2 * (props["waves"] ?? 1))
         let r = moved((props["dx"] ?? 0) * s, (props["dy"] ?? 0) * s + wave); return r.center
     }
+    /// Everywhere it can be, for telling whether Pom is anywhere near it.
+    var sweep: AABB {
+        let dx = (props["dx"] ?? 0) * Tuning.tile, dy = (props["dy"] ?? 0) * Tuning.tile, wave = abs(props["wave"] ?? 0) * Tuning.tile
+        return AABB(x: home.x + min(0, dx), y: home.y + min(0, dy) - wave, w: home.w + abs(dx), h: home.h + abs(dy) + 2 * wave)
+    }
     func moved(_ dx: Double, _ dy: Double) -> AABB { AABB(x: home.x + dx * Tuning.tile, y: home.y + dy * Tuning.tile, w: home.w, h: home.h) }
     override public func pomTouched(world: ActorWorld, stomp: Bool) {}
     override public func reset() { rideTime = nil; box = home }
@@ -37,6 +42,21 @@ public final class Gondola: Platform {
         let s = (1 - cos(2 * .pi * (clock / p + (props["phase"] ?? 0)))) / 2
         return moved((props["dx"] ?? 0) * s, (props["dy"] ?? 0) * s)
     }
+}
+
+/// Glass bauble on a long string: swings like a pendulum, always in time. `at` is where it hangs at rest.
+/// props w, len (string, tiles), swing (how far to each side, tiles), period, phase (0–1).
+public final class Bauble: Platform {
+    var length: Double { (props["len"] ?? 6) * Tuning.tile }
+    var reach: Double { min(0.95, (props["swing"] ?? 2) / (props["len"] ?? 6)) }
+    public func angle(_ clock: Double) -> Double { asin(reach) * sin(2 * .pi * (clock / (props["period"] ?? 4) + (props["phase"] ?? 0))) }
+    /// Where the string is tied.
+    public var hook: Vec2 { Vec2(x: home.center.x, y: home.maxY + length) }
+    override public func rect(_ clock: Double, ride: Double?) -> AABB? {
+        let a = angle(clock); return AABB(x: home.x + length * sin(a), y: home.y + length * (1 - cos(a)), w: home.w, h: home.h)
+    }
+    override public func trackPoint(_ s: Double) -> Vec2 { home.center }
+    override var sweep: AABB { let d = reach * length; return AABB(x: home.x - d, y: home.y, w: home.w + 2 * d, h: home.h + d) }
 }
 
 /// Music-box block: lit for almost two thirds of each period. Group 1 lights up while group 0 is dark.

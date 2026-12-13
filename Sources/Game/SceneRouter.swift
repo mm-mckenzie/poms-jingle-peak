@@ -54,7 +54,7 @@ final class SceneRouter {
         else if options.scene == "map" { goMap() }
         else if options.scene == "tester" { goTestPanel() }
         else if let id = options.scene, id.hasPrefix("story-") { startLevel(String(id.dropFirst(6))) }
-        else if options.scene == "ending" { goEnding() }
+        else if options.scene?.hasPrefix("ending") == true { goEnding(world: options.scene == "ending2" ? 2 : 1) }
         else if options.scene == "results" { show(ResultsScene(router: self, result: LevelResult(levelId: "w1-1", name: "Gingerbread Village", peppermints: 97, totalPeppermints: 120, ornaments: [0, 2], time: 154, boss: false))) }
         else { goTitle() }
     }
@@ -135,5 +135,5 @@ extension SceneRouter {
         show(ResultsScene(router: self, result: r))
     }
     func goMap() { show(MapScene(router: self)) }
-    func goEnding() { show(EndingScene(router: self)) }
+    func goEnding(world: Int = 1) { show(EndingScene(router: self, world: world)) }
 }

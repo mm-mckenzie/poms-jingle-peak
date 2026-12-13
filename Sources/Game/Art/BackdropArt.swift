@@ -1,14 +1,14 @@
 import SpriteKit
 
-/// Parallax background: a fixed sky plus three horizontally tiling layers.
+/// Parallax background: a fixed sky plus three tiling layers. They tile sideways, or upwards in the climbing world.
 final class Backdrop: SKNode {
     static let w: CGFloat = 1280, h: CGFloat = 720
     let factors: [CGFloat] = [0.1, 0.3, 0.6]
     var layers: [SKNode] = []
-    let scrolls: Bool
+    let scrolls: Bool, upward: Bool
 
     init(theme: Theme) {
-        scrolls = theme.id != "treetop"      // the one-screen boss arena: its branches frame the view
+        scrolls = theme.id != "treetop" && theme.id != "crooked"; upward = TreeArt.themes.contains(theme.id)      // the one-screen boss arena: its branches frame the view
         super.init()
         let sky = TextureCache.shared.sprite("sky.\(theme.id)", size: CGSize(width: Backdrop.w, height: Backdrop.h), anchor: .zero) { c in
             Backdrop.drawSky(c, theme)
@@ -19,14 +19,15 @@ final class Backdrop: SKNode {
         for i in 0..<3 {
             let layer = SKNode(); layer.zPosition = CGFloat(-90 + i * 10)
             let tex = TextureCache.shared.texture("bg.\(theme.id).\(i)", size: CGSize(width: Backdrop.w, height: Backdrop.h)) { c in
-                Backdrop.drawLayer(c, theme, i)
+                if TreeArt.themes.contains(theme.id) { TreeArt.layer(c, theme, i) } else { Backdrop.drawLayer(c, theme, i) }
             }
             for k in 0..<2 {
                 let s = SKSpriteNode(texture: tex, size: CGSize(width: Backdrop.w, height: Backdrop.h))
                 s.anchorPoint = .zero
-                s.position = CGPoint(x: CGFloat(k) * Backdrop.w, y: 0)
+                s.position = upward ? CGPoint(x: 0, y: CGFloat(k) * Backdrop.h) : CGPoint(x: CGFloat(k) * Backdrop.w, y: 0)
                 layer.addChild(s)
             }
+            if upward { layer.alpha = [1, 1, 0.55][i] }      // boughs behind must never pass for boughs to stand on
             addChild(layer); layers.append(layer)
         }
     }
@@ -36,6 +37,10 @@ final class Backdrop: SKNode {
     func scroll(camera p: CGPoint) {
         for (i, l) in layers.enumerated() {
             let f = scrolls ? factors[i] : 0
+            if upward {
+                var off = (p.y * f).truncatingRemainder(dividingBy: Backdrop.h); if off < 0 { off += Backdrop.h }
+                l.position = CGPoint(x: -Backdrop.w / 2, y: -Backdrop.h / 2 - off); continue
+            }
             var off = (p.x * f).truncatingRemainder(dividingBy: Backdrop.w)
             if off < 0 { off += Backdrop.w }
             l.position = CGPoint(x: -Backdrop.w / 2 - off, y: -Backdrop.h / 2 - min(120, max(-60, (p.y - 360) * f * 0.25)))
@@ -58,7 +63,7 @@ final class Backdrop: SKNode {
             c.glow(CGPoint(x: 1010, y: 590), 110, color: SKColor(hex: 0xFFF3C4), alpha: 0.35)
             c.circle(CGPoint(x: 1010, y: 590), 44, fill: SKColor(hex: 0xFFF6D8), width: 0)
             c.circle(CGPoint(x: 995, y: 600), 8, fill: SKColor(hex: 0xEFE2B8), width: 0)
-        case "treetop", "summit":
+        case "treetop", "summit", "crown", "frost":
             // aurora ribbons
             for (i, col) in [Palette.mint, SKColor(hex: 0x8C7CF0)].enumerated() {
                 let p = CGMutablePath()
@@ -68,6 +73,7 @@ final class Backdrop: SKNode {
                 }
                 c.addPath(p); c.setStrokeColor(col.withAlphaComponent(0.35).cgColor); c.setLineWidth(46); c.strokePath()
             }
+        case "boughs", "candles", "lights": break
         default:
             for i in 0..<14 {
                 let x = CGFloat(hash2(i, 9) * Double(w)), y = CGFloat(hash2(i, 8) * Double(h))

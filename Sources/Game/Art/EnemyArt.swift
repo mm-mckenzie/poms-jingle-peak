@@ -161,11 +161,11 @@ enum EnemyArt {
     /// Power-ups float in a glowing bubble showing the thing itself (wrapped boxes are enemies or scenery).
     static func powerGift(_ power: PowerKind) -> SKTexture {
         tc.texture("pk.power.\(power.rawValue)", size: CGSize(width: 130, height: 130)) { c in
-            let scarf = power == .gustScarf, col = scarf ? Palette.ice : Palette.gold
+            let scarf = power == .gustScarf, col = Prompt.color(power)
             c.glow(CGPoint(x: 65, y: 65), 65, color: col, alpha: 0.8)
             c.circle(CGPoint(x: 65, y: 65), 50, fill: Palette.navy.withAlphaComponent(0.75), width: 5)
             c.setStrokeColor(col.cgColor); c.setLineWidth(5); c.strokeEllipse(in: CGRect(x: 18, y: 18, width: 94, height: 94))
-            if scarf {
+            if power == .stickyMittens { TreeArt.mittens(c) } else if scarf {
                 let p = CGMutablePath()               // a striped scarf blowing in the wind
                 p.move(to: CGPoint(x: 28, y: 66)); p.addCurve(to: CGPoint(x: 102, y: 76), control1: CGPoint(x: 50, y: 98), control2: CGPoint(x: 78, y: 52))
                 p.addLine(to: CGPoint(x: 100, y: 54)); p.addCurve(to: CGPoint(x: 30, y: 46), control1: CGPoint(x: 78, y: 32), control2: CGPoint(x: 52, y: 76)); p.closeSubpath()

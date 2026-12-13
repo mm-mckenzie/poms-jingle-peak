@@ -11,6 +11,9 @@ final class CutsceneScene: GameScene {
     private let drift = SKSpriteNode(texture: EnemyArt.oldDrift(mood: 0), size: CGSize(width: 264, height: 209))
     private let star = SKSpriteNode(texture: EnemyArt.treeStar(lit: true), size: CGSize(width: 70, height: 70))
     private var snow: SKNode!
+    private var peak: SKNode?
+    /// The boss on stage is the star itself.
+    private var starTalks: Bool { player.story.lines.contains { $0.who == .star } }
     private let stage = SKNode()
     private let words = TalkText(width: 1000)
     private var nameTag: SKNode?
@@ -32,10 +35,12 @@ final class CutsceneScene: GameScene {
         snow = Snow.layers(intensity: 0.5, size: size); snow.zPosition = 30; addChild(snow)
         let ground = StoryArt.snowGround(); ground.position = CGPoint(x: 640, y: 0); ground.zPosition = 10; stage.addChild(ground)
         star.zPosition = 6
-        if boss {
+        if starTalks {
+            star.texture = TreeArt.star(healed: 0); star.size = CGSize(width: 290, height: 290); star.position = CGPoint(x: 900, y: 480)
+        } else if boss {
             star.texture = EnemyArt.treeStar(lit: false); star.size = CGSize(width: 130, height: 130); star.position = CGPoint(x: 560, y: 600)
         } else {
-            let peak = StoryArt.farPeak(); peak.position = CGPoint(x: 560, y: 225); peak.zPosition = 5; stage.addChild(peak)
+            let peak = StoryArt.farPeak(); peak.position = CGPoint(x: 560, y: 225); peak.zPosition = 5; stage.addChild(peak); self.peak = peak
             star.position = CGPoint(x: 560, y: 225 + 302)
             nutmeg.position = CGPoint(x: 190, y: CutsceneScene.floor); nutmeg.zPosition = 12; stage.addChild(nutmeg)
             for i in 0..<3 {
@@ -73,7 +78,7 @@ final class CutsceneScene: GameScene {
         let l = player.line
         nameTag?.removeFromParent()
         let tag = TalkText.nameTag(l.who)
-        tag.position = CGPoint(x: l.who == .drift ? 1010 : 250, y: 206); tag.zPosition = 43; addChild(tag); nameTag = tag
+        tag.position = CGPoint(x: l.who == .drift || l.who == .star ? 1010 : 250, y: 206); tag.zPosition = 43; addChild(tag); nameTag = tag
         if l.cue == .driftArrives { pomState.facing = 1 }
         else if l.who == .nutmeg { pomState.facing = -1 }
         guard let cue = l.cue else { return }
@@ -91,7 +96,17 @@ final class CutsceneScene: GameScene {
             star.texture = EnemyArt.treeStar(lit: false); Snow.setIntensity(snow, 2)
             drift.removeAllActions(); drift.run(move(CGPoint(x: 1500, y: 760), 1.1))
         case .driftSulks: drift.texture = EnemyArt.oldDrift(mood: 1); Snow.setIntensity(snow, 0.4)
+        case .driftStorms where starTalks: Snow.setIntensity(snow, 2); shake = 0.5; router.audio?.play(.smash)
         case .driftStorms: drift.texture = EnemyArt.oldDrift(mood: 0); Snow.setIntensity(snow, 2); shake = 0.5; router.audio?.play(.smash)
+        case .driftVisits:
+            drift.texture = EnemyArt.oldDrift(mood: 3); drift.run(move(CutsceneScene.driftHome, 0.8)); router.audio?.play(.jingle); pomState.facing = 1
+        case .starTurns:
+            star.texture = TreeArt.star(healed: 0); star.size = CGSize(width: 130, height: 130); star.run(.rotate(toAngle: 0.35, duration: 0.5)); router.audio?.play(.shatter); shake = 0.3; Snow.setIntensity(snow, 1.2)
+        case .treeGrows:
+            let tree = TreeArt.tallTree(); tree.position = CGPoint(x: star.position.x, y: 225 + 215); tree.zPosition = 5.5; tree.setScale(0.12); stage.addChild(tree)
+            let d = 2.2, up = SKAction.group([.scale(to: 1, duration: d), .moveTo(y: 225, duration: d)]); up.timingMode = .easeIn; tree.run(up)
+            let fly = SKAction.moveTo(y: 1250, duration: d); fly.timingMode = .easeIn; star.run(fly); peak?.run(.fadeOut(withDuration: d))
+            shake = 2.2; router.audio?.play(.smash)
         case .present:
             let g = PropArt.present(1); g.setScale(0.1); g.position = CGPoint(x: 345, y: CutsceneScene.floor + 232); g.zPosition = 14; stage.addChild(g)
             g.run(.sequence([.scale(to: 1.5, duration: 0.25), .scale(to: 1.25, duration: 0.15)])); router.audio?.play(.ornament)
@@ -105,8 +120,9 @@ final class CutsceneScene: GameScene {
         pom.position = CGPoint(x: boss ? 330 : 400, y: CutsceneScene.floor + bob(.pom))
         nutmeg.position.y = CutsceneScene.floor + bob(.nutmeg)
         drift.anchorPoint.y = 0.5 - CGFloat(sin(t * 2)) * 0.03 - bob(.drift) / 209
+        if starTalks { star.zRotation = CGFloat(sin(t * 1.6)) * 0.08; star.setScale(1 + bob(.star) / 150) }
         shake = max(0, shake - dt)
-        stage.position = CGPoint(x: CGFloat(sin(t * 70)) * 12 * CGFloat(shake), y: CGFloat(cos(t * 57)) * 12 * CGFloat(shake))
+        stage.position = CGPoint(x: CGFloat(sin(t * 70)) * 12 * CGFloat(min(0.6, shake)), y: CGFloat(cos(t * 57)) * 12 * CGFloat(min(0.6, shake)))
         next.isHidden = !player.lineFinished
         words.show(l.text, letters: player.shown)
     }

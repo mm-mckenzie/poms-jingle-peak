@@ -49,8 +49,9 @@ final class MapScene: GameScene {
         guard let m = manifest else { return }
         router.mapWorld = w
         land.removeAllChildren(); land.removeAllActions()
-        land.addChild(m.worlds[w].isTutorial ? MapScene.schoolyard() : MapScene.mountain())
         let levels = m.worlds[w].levels
+        let done = levels.map { router.save.data.levels[$0.id]?.cleared == true }
+        land.addChild(m.worlds[w].isTutorial ? MapScene.schoolyard() : (m.worlds[w].id == "w2" ? TreeArt.map(lit: Array(done.dropLast()), healed: done.last == true) : MapScene.mountain()))
         ids = levels.map(\.id)
         points = levels.map { CGPoint(x: 140 + CGFloat($0.map[0]) * 1000, y: 90 + CGFloat($0.map[1]) * 560) }
         // Dotted path
@@ -137,7 +138,7 @@ final class MapScene: GameScene {
             let front = CGMutablePath(); front.move(to: CGPoint(x: -40, y: -10)); front.addLine(to: CGPoint(x: -40, y: 170))
             front.addCurve(to: CGPoint(x: 1320, y: 420), control1: CGPoint(x: 300, y: 330), control2: CGPoint(x: 860, y: 180)); front.addLine(to: CGPoint(x: 1320, y: -10)); front.closeSubpath()
             c.fillStroke(front, fill: SKColor(hex: 0x8EA2D6), width: 6)
-            for (px, py, h) in [(250.0, 330.0, 70.0), (320, 340, 54), (700, 335, 66)] {
+            for (px, py, h) in [(250.0, 330.0, 70.0), (320, 340, 54), (700, 335, 66), (860, 330, 210)] {      // the last is the climbing class's tree
                 for k in 0..<3 { let w = h * 0.5 - Double(k) * h * 0.12, b = py + Double(k) * h * 0.3; c.poly([CGPoint(x: px - w, y: b), CGPoint(x: px + w, y: b), CGPoint(x: px, y: b + h * 0.6)], fill: Palette.pine, width: 3) }
             }
         }

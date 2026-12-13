@@ -29,15 +29,21 @@ final class AudioSystem {
         musicVolume = Float(music); sfxVolume = Float(sfxVol)
         musicPlayer.volume = musicVolume
         for p in sfxPlayers { p.volume = sfxVolume; if ok { p.play() } }
-        // Render songs off the main thread; title first.
-        DispatchQueue.global(qos: .userInitiated).async {
-            for id in ["title", "map", "village", "caverns", "ridge", "boss", "ending"] {
-                guard let samples = Songs.render(id) else { continue }
-                let buf = Synth.pcm(samples)
-                DispatchQueue.main.async {
-                    self.songs[id] = buf
-                    if self.wanted == id && self.current != id { self.playMusic(id) }
-                }
+        // These two are always wanted first; the rest are made when a level asks for them.
+        prepare("title"); prepare("map")
+    }
+
+    private var preparing: Set<String> = []
+    private let composer = DispatchQueue(label: "poms.songs", qos: .userInitiated)
+    /// Renders a song off the main thread, then plays it if it's still the one wanted.
+    private func prepare(_ id: String) {
+        guard songs[id] == nil, preparing.insert(id).inserted else { return }
+        composer.async {
+            guard let samples = Songs.render(id) else { NSLog("PomsJinglePeak: no song called \(id)"); return }
+            let buf = Synth.pcm(samples)
+            DispatchQueue.main.async {
+                self.songs[id] = buf; self.preparing.remove(id)
+                if self.wanted == id && self.current != id { self.playMusic(id) }
             }
         }
     }
@@ -51,7 +57,8 @@ final class AudioSystem {
 
     func playMusic(_ id: String) {
         wanted = id
-        guard ok, current != id, let b = songs[id] else { return }
+        guard ok, current != id else { return }
+        guard let b = songs[id] else { prepare(id); return }
         current = id
         musicPlayer.stop()
         musicPlayer.scheduleBuffer(b, at: nil, options: .loops)
@@ -65,7 +72,7 @@ final class AudioSystem {
         case .pom(let p):
             switch p {
             case .jumped: play(.jump)
-            case .doubleJumped: play(.doubleJump)
+            case .doubleJumped, .wallJumped: play(.doubleJump)
             case .landed: play(.land)
             case .rolled: play(.roll)
             case .whipped: play(.whip)

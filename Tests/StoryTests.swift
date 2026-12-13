@@ -12,7 +12,7 @@ func runStoryTests() {
         for (id, s) in Story.scenes {
             expect(Set(s.lines.map(\.who)).count >= 2, "\(id): a conversation needs two")
             for l in s.lines { expect(!l.text.isEmpty && l.text.count <= 150, "\(id): doesn't fit the bubble: \(l.text)") }
-            expect(s.lines.allSatisfy { $0.who != .drift } || s.lines.first { $0.cue == .driftArrives }.map { c in s.lines.firstIndex { $0.who == .drift }! >= s.lines.firstIndex { $0.text == c.text }! } ?? false, "\(id): Old Drift speaks before he arrives")
+            expect(s.lines.allSatisfy { $0.who != .drift } || s.lines.first { $0.cue == .driftArrives || $0.cue == .driftVisits }.map { c in s.lines.firstIndex { $0.who == .drift }! >= s.lines.firstIndex { $0.text == c.text }! } ?? false, "\(id): Old Drift speaks before he arrives")
         }
     }
     test("testConfirmFinishesTheLineThenMovesOn") {

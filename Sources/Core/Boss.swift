@@ -80,7 +80,6 @@ public final class OldDrift: Actor, SnowballTarget {
     override public var isEnemy: Bool { true }
     override public var stompable: Bool { false }
     public var isDizzy: Bool { if case .dizzy = phase { return true }; return false }
-    public var isBeaten: Bool { hits >= OldDrift.maxHits }
     override public var harmful: Bool {
         switch phase {
         case .dizzy, .flinch, .rising, .defeated, .done: return false

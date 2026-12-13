@@ -28,14 +28,17 @@ public struct Lesson: Codable {
 public struct LessonPlan {
     public let lessons: [Lesson]
     public private(set) var next = 0
-    public init(_ lessons: [Lesson]) { self.lessons = lessons }
+    let climb: Bool
+    public init(_ lessons: [Lesson], climb: Bool = false) { self.lessons = lessons; self.climb = climb }
     /// The lesson whose hint belongs on screen now.
     public var current: Lesson? { next > 0 ? lessons[next - 1] : nil }
     /// The lesson to start now, if Pom has just walked up to one. Starting further on skips the ones behind him.
     public mutating func due(_ pom: Pom) -> Lesson? {
         guard pom.isAlive, pom.body.onGround, !pom.isRolling else { return nil }
         let column = pom.body.box.center.x / Tuning.tile
-        guard let i = lessons.lastIndex(where: { column >= $0.at[0] }), i >= next else { return nil }
+        let row = (pom.body.box.minY / Tuning.tile).rounded()
+        let found = climb ? lessons.lastIndex { row == $0.at[1] && column >= $0.at[0] && column < $0.at[0] + Lesson.nanAhead } : lessons.lastIndex { column >= $0.at[0] }
+        guard let i = found, i >= next else { return nil }
         next = i + 1
         return lessons[i]
     }

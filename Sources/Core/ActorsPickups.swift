@@ -22,7 +22,12 @@ final class GoldenOrnament: Actor {
 final class PowerupGift: Actor {
     /// Tall, so nobody can jump over it and miss the power the next stretch needs.
     override class var size: (w: Double, h: Double) { (64, 448) }
-    var power: PowerKind { (props["power"] ?? 0) >= 1 ? .rocketSled : .gustScarf }
+    var power: PowerKind { PowerKind(gift: props["power"]) }
+    /// props reach: on a wide bough it counts from this many tiles to either side.
+    required init(kind: String, at: Vec2, props: [String: Double]) {
+        super.init(kind: kind, at: at, props: props)
+        let d = (props["reach"] ?? 0) * Tuning.tile; box = AABB(x: box.x - d, y: box.y, w: box.w + 2 * d, h: box.h)
+    }
     override func pomTouched(world: ActorWorld, stomp: Bool) {
         if world.pom.power != power { world.grantPower(power) }
     }

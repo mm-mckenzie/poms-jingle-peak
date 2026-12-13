@@ -64,18 +64,30 @@ public final class LevelSession: ActorWorld {
         let p = LevelSession.tileToPx(def.data.checkpoints[i])
         pom = Pom(at: p); pom.invincible = invincible; lastCheckpoint = p
         for a in actors where a is Bell && a.box.center.x < p.x { (a as! Bell).ring(self) }
+        // Climbs have lanterns inside the power-up stretches: hand over what he would be holding there.
+        if def.data.climb, let i = def.data.section(at: here) {
+            activeSection = i; sectionPower = def.data.power(at: here); pom.power = sectionPower
+        }
         events.removeAll()
     }
 
     /// "Back to Checkpoint" in the pause menu: a way out of anywhere.
     public func giveUp() { if !completed { pom.kill(fell: true) } }
-    public func sectionEnd(_ i: Int) -> Vec2 { groundPoint(column: Int(def.data.sections[i].endX), nearY: def.data.sections[i].start[1] * Tuning.tile + 3 * Tuning.tile) }
+    public func sectionEnd(_ i: Int) -> Vec2 {
+        if def.data.climb { return LevelSession.tileToPx([def.data.sections[i].endX, def.data.end(def.data.sections[i])]) }
+        return groundPoint(column: Int(def.data.sections[i].endX), nearY: def.data.sections[i].start[1] * Tuning.tile + 3 * Tuning.tile)
+    }
     /// How much of the power-up stretch is behind him (0…1), while he holds the power.
     public var powerProgress: Double? {
         guard let i = activeSection, pom.power != nil else { return nil }
-        let s = def.data.sections[i], a = s.start[0] * Tuning.tile, b = s.endX * Tuning.tile
-        return min(1, max(0, (pom.body.box.center.x - a) / (b - a)))
+        let s = def.data.sections[i], a = def.data.progress(s.start), b = def.data.end(s)
+        return min(1, max(0, (here - a) / (b - a)))
     }
+
+    /// How far Pom has come, in tiles (his column, or the row his feet are on when climbing).
+    var here: Double { def.data.progress(Vec2(x: pom.body.box.center.x, y: pom.body.box.minY)) }
+    /// Climbing levels: dropping this many rows below the last checkpoint counts as falling into a pit.
+    public static let fallRows = 9.0
 
     // MARK: ActorWorld
 
@@ -94,7 +106,7 @@ public final class LevelSession: ActorWorld {
     public func grantPower(_ k: PowerKind) {
         let switching = activeSection != nil && sectionPower != nil && sectionPower != k
         pom.power = k
-        if activeSection == nil, let i = sectionIndex(containing: pom.body.box.center.x) {
+        if activeSection == nil, let i = def.data.section(at: here) {
             activeSection = i
             setRespawn(LevelSession.tileToPx(def.data.sections[i].start))
         } else if switching {
@@ -106,10 +118,10 @@ public final class LevelSession: ActorWorld {
     }
 
     /// The respawn point only ever moves forward, so walking back for collectibles never loses progress.
-    func setRespawn(_ p: Vec2) { if p.x >= lastCheckpoint.x { lastCheckpoint = p } }
+    func setRespawn(_ p: Vec2) { if def.data.progress(p) >= def.data.progress(lastCheckpoint) { lastCheckpoint = p } }
 
     public func reachCheckpoint(_ index: Int, at: Vec2) {
-        if activeSection == nil { setRespawn(at) }
+        if activeSection == nil || def.data.climb { setRespawn(at) }
         emit(.checkpoint(index))
     }
 
@@ -117,10 +129,6 @@ public final class LevelSession: ActorWorld {
         guard !completed else { return }
         completed = true
         emit(.levelComplete)
-    }
-
-    func sectionIndex(containing x: Double) -> Int? {
-        def.data.sections.firstIndex { x >= $0.start[0] * Tuning.tile && x < $0.endX * Tuning.tile }
     }
 
     // MARK: Stepping
@@ -151,7 +159,7 @@ public final class LevelSession: ActorWorld {
         if completed { return }
 
         var lift = 0.0
-        for a in actors where a.alive { lift += a.lift(for: pom.body.box) }
+        for a in actors where a.alive { lift += a.lift(for: pom.body.box, clock: time) }
         let feet = pom.body.box.minY
         let before = platforms.map { $0.rect(time - dt, ride: $0.rideTime) }
         for p in platforms {
@@ -174,24 +182,25 @@ public final class LevelSession: ActorWorld {
         }
         if held == nil { pom.platform = nil }
 
-        let px = pom.body.box.center.x, wake = Tuning.wakeTiles * Tuning.tile
-        for a in actors where a.alive && (!a.isEnemy || isBoss || abs(a.box.center.x - px) < wake) { a.update(dt: dt, world: self) }
+        let px = pom.body.box.center.x, py = pom.body.box.center.y, wake = Tuning.wakeTiles * Tuning.tile
+        for a in actors where a.alive && (!a.isEnemy || isBoss || abs(a.box.center.x - px) < wake && (!def.data.climb || abs(a.box.center.y - py) < Tuning.wakeRows * Tuning.tile)) { a.update(dt: dt, world: self) }
         Interactions.resolve(world: self, actors: actors, prevPomBottom: prevBottom)
         if !pendingSpawns.isEmpty { actors += pendingSpawns; pendingSpawns.removeAll() }
         for e in pom.drainPending() { emit(.pom(e)) }
 
         // Leaving a powerup section.
-        if let s = activeSection, pom.isAlive, pom.body.box.center.x >= def.data.sections[s].endX * Tuning.tile {
+        if let s = activeSection, pom.isAlive, here >= def.data.end(def.data.sections[s]) {
             activeSection = nil
             sectionPower = nil
             pom.power = nil
             pom.gliding = false
             emit(.powerLost)
-            setRespawn(groundPoint(column: Int(def.data.sections[s].endX), nearY: pom.body.box.minY))
+            setRespawn(def.data.climb ? sectionEnd(s) : groundPoint(column: Int(def.data.sections[s].endX), nearY: pom.body.box.minY))
         }
 
         // Falling out of the world.
-        if pom.isAlive && pom.body.box.maxY < -2 * Tuning.tile { pom.kill(fell: true); emit(.pom(.died)) }
+        let pit = def.data.climb ? lastCheckpoint.y - LevelSession.fallRows * Tuning.tile : -2 * Tuning.tile
+        if pom.isAlive && pom.body.box.maxY < pit { pom.kill(fell: true); emit(.pom(.died)) }
         if !pom.isAlive && deathTimer == nil { deathTimer = LevelSession.respawnDelay }
     }
 

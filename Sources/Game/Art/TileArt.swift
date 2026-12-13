@@ -29,11 +29,17 @@ final class TileLayer: SKNode {
             let lo = max(0, Int(floor((camera.x - ahead) / s))), hi = min(cols - 1, Int(floor((camera.x + ahead) / s)))
             return lo...max(lo, hi)
         }
+        // Climbing levels are tall: only the rows around the camera matter.
+        func rowRange(_ ahead: CGFloat) -> ClosedRange<Int> {
+            let lo = min(rows - 1, max(0, Int(floor((camera.y - ahead) / s)))), hi = min(rows - 1, Int(floor((camera.y + ahead) / s)))
+            return lo...max(lo, hi)
+        }
         let visible = range(720), near = range(2200), keep = range(3300)
-        for cx in near { for cy in 0..<rows {
+        let visibleRows = rowRange(440), keepRows = rowRange(3000)
+        for cx in near { for cy in rowRange(1800) {
             let k = key(cx, cy)
             guard chunks[k] == nil else { continue }
-            if visible.contains(cx) { place(k, image: TileLayer.draw(map, theme, cx, cy), cx, cy) }
+            if visible.contains(cx) && visibleRows.contains(cy) { place(k, image: TileLayer.draw(map, theme, cx, cy), cx, cy) }
             else if pending[k] == nil {
                 version += 1; let v = version; pending[k] = v
                 let map = self.map, theme = self.theme
@@ -46,7 +52,7 @@ final class TileLayer: SKNode {
                 }
             }
         } }
-        for (k, n) in chunks where !keep.contains(k / 1000) { n.removeFromParent(); chunks[k] = nil }
+        for (k, n) in chunks where !keep.contains(k / 1000) || !keepRows.contains(k % 1000) { n.removeFromParent(); chunks[k] = nil }
     }
 
     /// Redraw around tiles that changed (smashed ice walls).
@@ -121,6 +127,15 @@ struct TilePainter {
                     p.move(to: CGPoint(x: rect.minX + 24, y: rect.maxY)); p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + 24))
                     p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + 44)); p.addLine(to: CGPoint(x: rect.minX + 44, y: rect.maxY)); p.closeSubpath()
                     ctx.addPath(p); ctx.fillPath()
+                case "hollow":                          // wood grain
+                    ctx.setStrokeColor(theme.groundDark.withAlphaComponent(0.7).cgColor); ctx.setLineWidth(4)
+                    for i in 0..<3 { let y = rect.minY + 12 + CGFloat(i) * 20; ctx.move(to: CGPoint(x: rect.minX, y: y)); ctx.addQuadCurve(to: CGPoint(x: rect.maxX, y: y), control: CGPoint(x: rect.midX, y: y + (hash2(c, r, i) > 0.5 ? 9 : -9))) }
+                    ctx.strokePath()
+                case "boughs", "candles", "lights", "frost", "crown", "crooked":      // fir needles
+                    for i in 0..<9 {
+                        let x = rect.minX + 4 + hash2(c, r, i) * 52, y = rect.minY + 4 + hash2(r, c, i + 20) * 46
+                        ctx.line(CGPoint(x: x, y: y + 12), CGPoint(x: x + (i % 2 == 0 ? 8 : -8), y: y), color: i % 3 == 0 ? theme.groundDetail.withAlphaComponent(0.8) : theme.groundDark, width: 4)
+                    }
                 case "treetop":
                     ctx.setFillColor(theme.groundDark.cgColor)
                     for i in 0..<3 { ctx.fill(CGRect(x: rect.minX, y: rect.minY + CGFloat(i) * 21 + 8, width: t, height: 5)) }
@@ -133,6 +148,10 @@ struct TilePainter {
                 }
             } else {
                 outlineEdges(ctx, rect, c, r, solidAt, color: o)
+                if r > 0, !solidAt(c, r - 1), TreeArt.themes.contains(theme.id) || theme.id == "crooked", theme.id != "hollow" {      // needles hanging off the underside
+                    for i in 0..<4 { let x = rect.minX + CGFloat(i) * 16; ctx.poly([CGPoint(x: x, y: rect.minY + 3), CGPoint(x: x + 16, y: rect.minY + 3), CGPoint(x: x + 8, y: rect.minY - 9 - hash2(c, r, i) * 9)], fill: theme.ground, width: 3) }
+                    ctx.setFillColor(theme.ground.cgColor); ctx.fill(CGRect(x: rect.minX, y: rect.minY + 1, width: t, height: 5))
+                }
                 if !solidAt(c, r + 1) && map.tile(c, r + 1) != .spikes { snowCap(ctx, rect, c, r) }
             }
         case .ice, .breakable:

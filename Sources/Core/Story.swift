@@ -1,10 +1,12 @@
 import Foundation
 
 /// Who is talking in a cutscene.
-public enum Speaker: String { case pom = "Pom", nutmeg = "Nan Nutmeg", drift = "Old Drift" }
+public enum Speaker: String { case pom = "Pom", nutmeg = "Nan Nutmeg", drift = "Old Drift", star = "The Star" }
 
 /// Something that happens on stage as a line begins.
-public enum StageCue { case driftArrives, starGoesOut, driftSulks, driftStorms, driftLeaves, present }
+public enum StageCue { case driftArrives, starGoesOut, driftSulks, driftStorms, driftLeaves, present
+    /// World 2: Old Drift drops by as a friend; the star turns; the tree shoots up.
+    case driftVisits, starTurns, treeGrows }
 
 public struct StoryLine {
     public let who: Speaker, text: String, cue: StageCue?
@@ -55,6 +57,28 @@ public enum Story {
             .init(.drift, "I DON'T WANT TO TALK ABOUT IT! If I can't have Christmas, then NOBODY can!", .driftStorms),
             .init(.pom, "He's too upset to listen. I'll have to calm that storm down first."),
             .init(.pom, "And then… I know exactly who this last present is for.", .present),
+        ]),
+        "w2-1": Cutscene(theme: "village", music: "map", lines: [
+            .init(.nutmeg, "What a Christmas, Pom! And just look at that star. It's shining brighter than ever."),
+            .init(.drift, "Pom! Nan! Come quick! It's the star! I didn't do it this time, I PROMISE!", .driftVisits),
+            .init(.pom, "Old Drift? Slow down. What's the matter?"),
+            .init(.drift, "When I blew it out, I must have cracked it. And now something dark has crept in through the crack…", .starTurns),
+            .init(.nutmeg, "Gloom. Oh, that poor star. It's all crooked."),
+            .init(.pom, "Nan, the tree! It's GROWING!", .treeGrows),
+            .init(.drift, "I tried to fly up and help, but that light blows clouds away like dandelion fluff."),
+            .init(.nutmeg, "Then somebody will have to climb it. Branch by branch, from the very bottom to the very top."),
+            .init(.pom, "I'm good at climbing! And I've got a spare scarf."),
+            .init(.drift, "You'd do that? For something I broke?"),
+            .init(.pom, "That's what friends are for. Keep the cocoa warm!"),
+        ]),
+        "w2-7": Cutscene(theme: "crooked", music: "map", lines: [
+            .init(.pom, "The top of the tree! Hello? Star? It's me, Pom. I've come to help."),
+            .init(.star, "Go away. Don't look at me. I'm all crooked."),
+            .init(.pom, "You're hurt. There's a crack right through you."),
+            .init(.star, "It's dark in here. I was meant to be the brightest thing on the mountain, and now I make everything GLOOMY!"),
+            .init(.pom, "All those bulbs up here have gone out. No wonder it feels dark."),
+            .init(.star, "Stay back! The gloom just comes pouring out of me, and I can't stop it!", .driftStorms),
+            .init(.pom, "Then I won't fight you. I'll light every bulb on these branches, until you remember how to shine."),
         ]),
     ]
 }

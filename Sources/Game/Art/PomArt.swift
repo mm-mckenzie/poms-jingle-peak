@@ -195,7 +195,7 @@ final class PomNode: SKNode {
         for e in events {
             switch e {
             case .landed: squash = 0.72
-            case .jumped, .doubleJumped, .bounced: squash = 1.25
+            case .jumped, .doubleJumped, .wallJumped, .bounced: squash = 1.25
             case .hurt: burstChunks()
             default: break
             }
@@ -217,6 +217,11 @@ final class PomNode: SKNode {
             head.position.y = 92 + CGFloat(sin(t * 2 + 0.4) * 1.5)
             armFront.zRotation = climbing || swinging ? 1.6 : -0.25 + CGFloat(sin(t * 2) * 0.08)
             armBack.zRotation = climbing || swinging ? -1.6 : -0.3
+        }
+        for m in [armFront, armBack] { m.color = Palette.holly; m.colorBlendFactor = pom.power == .stickyMittens ? 0.7 : 0; m.setScale(pom.power == .stickyMittens ? 1.3 : 1) }
+        if pom.clinging != 0 {                  // both mittens flat against the wall
+            facingNode.xScale = CGFloat(pom.clinging); armFront.zRotation = 0.5; armBack.zRotation = 0.2
+            sparkle(at: CGPoint(x: b.center.x + pom.clinging * 24, y: b.minY + 66), color: Palette.mint)
         }
         eyes.position.y = head.position.y + 3; eyesClosed.position.y = eyes.position.y
         nose.position.y = head.position.y - 3; beanie.position.y = head.position.y + 12

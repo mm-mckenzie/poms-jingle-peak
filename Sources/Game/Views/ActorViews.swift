@@ -2,7 +2,8 @@ import SpriteKit
 
 /// Maps actor kinds to nodes and keeps them in sync with the simulation.
 enum ActorViews {
-    static func make(_ a: Actor) -> SKNode {
+    /// `tree`: the level is part of the great tree, where the goal is a light switch instead of a chimney.
+    static func make(_ a: Actor, tree: Bool = false) -> SKNode {
         let n = SKNode()
         func sprite(_ tex: SKTexture, _ size: CGSize, anchorY: CGFloat = 0) -> SKSpriteNode {
             let s = SKSpriteNode(texture: tex, size: size); s.anchorPoint = CGPoint(x: 0.5, y: anchorY); s.name = "sprite"; return s
@@ -16,11 +17,11 @@ enum ActorViews {
         case "peppermint": n.addChild(sprite(EnemyArt.peppermint(), CGSize(width: 36, height: 36), anchorY: 0.5))
         case "goldenOrnament": n.addChild(sprite(EnemyArt.ornament(), CGSize(width: 56, height: 64), anchorY: 0.5))
         case "powerupGift":
-            let p: PowerKind = (a.props["power"] ?? 0) >= 1 ? .rocketSled : .gustScarf
+            let p = PowerKind(gift: a.props["power"])
             n.addChild(sprite(EnemyArt.powerGift(p), CGSize(width: 130, height: 130), anchorY: 0))
             let l = UIArt.label(Prompt.name(p), size: 26, color: Prompt.color(p)); l.position.y = 152; n.addChild(l)
         case "checkpoint": n.addChild(sprite(EnemyArt.checkpoint(lit: false), CGSize(width: 64, height: 140)))
-        case "goal": n.addChild(sprite(EnemyArt.goal(), CGSize(width: 140, height: 200)))
+        case "goal": n.addChild(sprite(tree ? TreeArt.goal() : EnemyArt.goal(), CGSize(width: 140, height: 200)))
         case "sign": n.addChild(sprite(EnemyArt.sign(), CGSize(width: 64, height: 110)))
         case "giantSnowball": n.addChild(sprite(EnemyArt.snowball(), CGSize(width: 104, height: 104), anchorY: 0.5))
         case "fallingIcicle": n.addChild(sprite(EnemyArt.icicle(), CGSize(width: 36, height: 68)))
@@ -63,16 +64,46 @@ enum ActorViews {
             let g = a as! Gate; let h = g.height
             n.addChild(sprite(EnemyArt.gate(h), CGSize(width: 72, height: CGFloat(h) * 64)))
             for i in 0..<g.total { let b = SKShapeNode(circleOfRadius: 9); b.strokeColor = Palette.outline; b.lineWidth = 3; b.name = "lamp\(i)"; b.zPosition = 1; b.position = CGPoint(x: CGFloat(i) * 26 - CGFloat(g.total - 1) * 13, y: CGFloat(h) * 32); n.addChild(b) }
-        case "slush":
+        case "slush", "gloomTide":
             let s = a as! Slush, w = CGFloat(s.width)
-            let body = SKSpriteNode(color: SKColor(hex: 0xFF8FB4).withAlphaComponent(0.9), size: CGSize(width: w, height: 4000)); body.anchorPoint = CGPoint(x: 0.5, y: 1); n.addChild(body)
-            for i in 0..<Int(w / 48) { let b = SKShapeNode(ellipseOf: CGSize(width: 66, height: 40)); b.fillColor = Palette.snowWhite; b.strokeColor = Palette.outline; b.lineWidth = 3; b.name = "wave\(i)"; b.zPosition = -0.5; b.position.x = CGFloat(i) * 48 + 24 - w / 2; n.addChild(b) }
+            let body = SKSpriteNode(color: a.kind == "gloomTide" ? TreeArt.gloomDark.withAlphaComponent(0.92) : SKColor(hex: 0xFF8FB4).withAlphaComponent(0.9), size: CGSize(width: w, height: 4000)); body.anchorPoint = CGPoint(x: 0.5, y: 1); n.addChild(body)
+            for i in 0..<Int(w / 48) { let b = SKShapeNode(ellipseOf: CGSize(width: 66, height: 40)); b.fillColor = a.kind == "gloomTide" ? TreeArt.gloom : Palette.snowWhite; b.strokeColor = Palette.outline; b.lineWidth = 3; b.name = "wave\(i)"; b.zPosition = -0.5; b.position.x = CGFloat(i) * 48 + 24 - w / 2; n.addChild(b) }
+ 
+        case "bauble":
+            let b = a as! Bauble, s = sprite(TreeArt.bauble(CGFloat(b.home.w), Int(b.home.x / 64)), CGSize(width: b.home.w + 10, height: 120)); s.zPosition = 1
+            let string = SKShapeNode(); string.name = "string"; string.strokeColor = Palette.gold; string.lineWidth = 4; string.lineJoin = .round; n.addChild(string); n.addChild(s)
+            let sprig = SKSpriteNode(texture: TreeArt.sprig(), size: CGSize(width: 90, height: 49)); sprig.name = "sprig"; sprig.zPosition = 0.5; n.addChild(sprig)
+        case "candle":
+            let w = CGFloat(a.box.w), h = CGFloat(a.box.h), count = Int(a.box.w / 64)
+            let air = SKSpriteNode(color: Palette.windowGlow.withAlphaComponent(0.1), size: CGSize(width: w, height: h)); air.anchorPoint = .zero; air.name = "air"; n.addChild(air)
+            let e = SKEmitterNode(); e.name = "warmth"; e.particleTexture = EnemyArt.windStreak(); e.particleBirthRate = w / 64 * 9; e.particleLifetime = Double(h / 300)
+            e.particlePositionRange = CGVector(dx: w, dy: 0); e.position = CGPoint(x: w / 2, y: 30); e.emissionAngle = .pi / 2; e.particleSpeed = 300; e.particleAlpha = 0.6; e.particleAlphaSpeed = -0.3 * 300 / h
+            e.particleColor = Palette.windowGlow; e.particleColorBlendFactor = 1; e.particleScale = 0.7; e.particleScaleRange = 0.3; n.addChild(e)
+            for i in 0..<count {
+                let v = i + Int(a.box.x / 64), x = (CGFloat(i) + 0.5) * 64
+                let s = SKSpriteNode(texture: TreeArt.candle(v), size: CGSize(width: 64, height: 84)); s.anchorPoint = CGPoint(x: 0.5, y: 0); s.position.x = x; s.zPosition = 1; n.addChild(s)
+                let f = SKSpriteNode(texture: TreeArt.flame(), size: CGSize(width: 90, height: 100)); f.anchorPoint = CGPoint(x: 0.5, y: 0.18); f.position = CGPoint(x: x, y: TreeArt.candleTops[v % 3]); f.zPosition = 2; f.name = "flame"; n.addChild(f)
+            }
+        case "skyLantern": n.addChild(sprite(TreeArt.lantern(CGFloat(a.box.w)), CGSize(width: a.box.w + 70, height: 160)))
+        case "fairyLight":
+            let g = Int(a.props["group"] ?? 0), size = CGSize(width: a.box.w + 40, height: 70)
+            n.addChild(sprite(TreeArt.fairy(CGFloat(a.box.w), group: g, lit: true), size))
+            let ghost = SKSpriteNode(texture: TreeArt.fairy(CGFloat(a.box.w), group: g, lit: false), size: size); ghost.anchorPoint = CGPoint(x: 0.5, y: 0); ghost.zPosition = -1; n.addChild(ghost)
+        case "squirrel": n.addChild(sprite(TreeArt.squirrel(aiming: false), CGSize(width: 92, height: 92)))
+        case "pinecone": n.addChild(sprite(TreeArt.pinecone(), CGSize(width: 44, height: 52), anchorY: 0.5))
+        case "tangle": n.addChild(sprite(TreeArt.tangle(lit: true), CGSize(width: 104, height: 104), anchorY: 0.5))
+        case "gloomling": n.addChild(sprite(TreeArt.gloomling(), CGSize(width: 84, height: 84), anchorY: 0.5))
+        case "crookedStar": n.addChild(sprite(TreeArt.star(healed: 0), CGSize(width: 220, height: 220), anchorY: 0.48))
+        case "starBulb": n.addChild(sprite(TreeArt.bulb(lit: false), CGSize(width: 120, height: 129), anchorY: 0.11))
+        case "gloomShard": n.addChild(sprite(TreeArt.shard(), CGSize(width: 70, height: 50), anchorY: 0.5))
+        case "gloomBeam":
+            for (w, col) in [(1.0, TreeArt.gloom.withAlphaComponent(0.75)), (0.6, TreeArt.gloomGlow), (0.25, SKColor.white)] { let s = SKSpriteNode(color: col, size: CGSize(width: a.box.w * w, height: a.box.h)); s.anchorPoint = CGPoint(x: 0.5, y: 0); n.addChild(s) }
         case "penguin": n.addChild(sprite(EnemyArt.penguin(frame: 0), CGSize(width: 92, height: 64)))
         default:
             NSLog("PomsJinglePeak: no view for actor kind \(a.kind)")
             n.addChild(SKSpriteNode(color: .magenta, size: CGSize(width: a.box.w, height: a.box.h)))
         }
-        n.zPosition = a.kind == "windZone" ? -3 : (a.kind == "avalanche" ? 80 : (a.kind == "slush" ? 35 : (a is Platform ? 8 : 10)))
+        n.zPosition = a.kind == "windZone" || a.kind == "candle" ? -3 : (a.kind == "avalanche" ? 80 : (a is Slush ? 35 : (a is Platform ? 8 : 10)))
         return n
     }
 
@@ -92,6 +123,20 @@ enum ActorViews {
             for c in n.children where c.name != nil { c.position.y = CGFloat(sin(t * 4 + Double(c.position.x) * 0.03) * 7) - 4 }
             return
         }
+        if let c = a as? Candle {
+            n.position = CGPoint(x: b.minX, y: b.minY)
+            let g = CGFloat(c.glow(clock))
+            for f in n.children {
+                switch f.name {
+                case "flame": f.yScale = g * CGFloat(1 + 0.08 * sin(t * 13 + Double(f.position.x))); f.xScale = g > 0 ? 1 : 0; f.isHidden = g == 0
+                case "air": f.alpha = g
+                case "warmth": (f as? SKEmitterNode)?.particleBirthRate = g > 0 ? CGFloat(b.w) / 64 * 9 : 0
+                default: break
+                }
+            }
+            return
+        }
+        if a.kind == "gloomBeam" { n.position = CGPoint(x: b.center.x, y: b.minY); n.xScale = CGFloat(min(1, a.age * 14) * min(1, max(0.05, (GloomBeam.time - a.age) * 8))); return }
         guard let s = n.childNode(withName: "sprite") as? SKSpriteNode else { return }
         switch a.kind {
         case "peppermint", "goldenOrnament":
@@ -141,6 +186,36 @@ enum ActorViews {
             let r = a as! Ride
             n.isHidden = r.rect(clock, ride: r.rideTime) == nil
             n.position = CGPoint(x: b.center.x, y: b.minY - 4)
+        case "bauble":
+            let w = CGFloat(b.w) / 2 - 8, h = (a as! Bauble).hook
+            n.position = CGPoint(x: b.center.x, y: b.minY - 88)
+            let top = CGPoint(x: CGFloat(h.x - b.center.x), y: CGFloat(h.y - b.minY) + 88), p = CGMutablePath()
+            p.move(to: CGPoint(x: -w, y: 112)); p.addLine(to: top); p.addLine(to: CGPoint(x: w, y: 112)); n.childNode(withName: "sprig")?.position = top; (n.childNode(withName: "string") as? SKShapeNode)?.path = p
+        case "skyLantern":
+            let r = a as! Ride
+            n.isHidden = r.rect(clock, ride: r.rideTime) == nil
+            n.position = CGPoint(x: b.center.x, y: b.maxY - 154 + (r.rideTime == nil ? CGFloat(sin(t * 2.4) * 3) : 0))
+        case "fairyLight":
+            n.position = CGPoint(x: b.center.x, y: b.maxY - 48); s.alpha = CGFloat((a as! Twinkle).glow(clock))
+        case "squirrel":
+            n.position = CGPoint(x: b.center.x, y: b.minY); s.xScale = a.facing >= 0 ? 1 : -1; s.texture = TreeArt.squirrel(aiming: (a as! Squirrel).aiming != nil)
+            if (a as! Squirrel).aiming != nil { n.position.x += CGFloat(sin(t * 40) * 2) }
+        case "pinecone": n.position = CGPoint(x: b.center.x, y: b.center.y); s.zRotation = CGFloat(sin(t * 20) * 0.25)
+        case "tangle":
+            let k = a as! Tangle
+            n.position = CGPoint(x: b.center.x, y: b.center.y + 2); s.zRotation = CGFloat(-b.center.x / 28)
+            s.texture = TreeArt.tangle(lit: k.lit || k.warming && Int(t * 12) % 2 == 0)
+        case "gloomling": n.position = CGPoint(x: b.center.x, y: b.center.y); s.xScale = a.facing >= 0 ? 1 : -1; s.yScale = CGFloat(1 + 0.05 * sin(t * 5))
+        case "starBulb": n.position = CGPoint(x: b.center.x, y: b.minY); s.texture = TreeArt.bulb(lit: (a as! StarBulb).lit); s.setScale((a as! StarBulb).lit ? 1 : CGFloat(1 + 0.05 * sin(t * 6)))
+        case "gloomShard": n.position = CGPoint(x: b.center.x, y: b.center.y); s.zRotation = CGFloat(atan2(a.vel.y, a.vel.x))
+        case "crookedStar":
+            let d = a as! CrookedStar
+            n.position = CGPoint(x: b.center.x, y: b.center.y); s.texture = TreeArt.star(healed: d.hits)
+            switch d.phase {
+            case .tell: s.setScale(CGFloat(1.1 + 0.05 * sin(t * 30))); s.zRotation = CGFloat(sin(t * 45) * 0.05)
+            case .healing: s.setScale(1); s.zRotation = CGFloat(sin(t * 12) * 0.2)
+            default: s.setScale(1); s.zRotation = CGFloat(sin(t * 1.5) * 0.1)
+            }
         case "twinkle":
             n.position = CGPoint(x: b.center.x, y: b.minY - 6)
             let g = (a as! Twinkle).glow(clock); s.alpha = CGFloat(g)
