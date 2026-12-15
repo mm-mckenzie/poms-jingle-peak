@@ -1,12 +1,14 @@
 import Foundation
 
 /// Who is talking in a cutscene.
-public enum Speaker: String { case pom = "Pom", nutmeg = "Nan Nutmeg", drift = "Old Drift", star = "The Star" }
+public enum Speaker: String { case pom = "Pom", nutmeg = "Nan Nutmeg", drift = "Old Drift", star = "The Star", santa = "Santa" }
 
 /// Something that happens on stage as a line begins.
 public enum StageCue { case driftArrives, starGoesOut, driftSulks, driftStorms, driftLeaves, present
     /// World 2: Old Drift drops by as a friend; the star turns; the tree shoots up.
-    case driftVisits, starTurns, treeGrows }
+    case driftVisits, starTurns, treeGrows
+    /// World 3: the gloom blows north; a letter arrives; Santa, gloomy and then himself again; the ornaments.
+    case gloomFliesNorth, letter, santaGloomy, santaFreed, ornaments }
 
 public struct StoryLine {
     public let who: Speaker, text: String, cue: StageCue?
@@ -17,8 +19,12 @@ public struct Cutscene {
     public let theme: String, music: String
     /// Set at the foot of the Great Tree, once it has grown.
     public let underTree: Bool
+    /// Santa is on stage from the start (in his workshop).
+    public let santa: Bool
     public let lines: [StoryLine]
-    public init(theme: String, music: String, underTree: Bool = false, lines: [StoryLine]) { self.theme = theme; self.music = music; self.underTree = underTree; self.lines = lines }
+    public init(theme: String, music: String, underTree: Bool = false, santa: Bool = false, lines: [StoryLine]) {
+        self.theme = theme; self.music = music; self.underTree = underTree; self.santa = santa; self.lines = lines
+    }
 }
 
 /// The story, told when a world's first level or a boss fight starts. Keyed by level id: to give a new world or
@@ -78,6 +84,25 @@ public enum Story {
             .init(.star, "Stay back! The gloom just comes pouring out of me, and I can't stop it!", .driftStorms),
             .init(.pom, "Then I won't fight you. I'll light every bulb on these branches, until you remember how to shine."),
         ]),
+        "w3-1": Cutscene(theme: "frozenSea", music: "map", lines: [
+            .init(.nutmeg, "The end of the land, Pom. From here on the sea is frozen, more or less."),
+            .init(.pom, "More or less?"),
+            .init(.nutmeg, "The floes hold you for a moment, then down they go. Keep hopping and you'll stay dry."),
+            .init(.drift, "Pom! Wait! I've brought you something from the old present store. Boots! With bells on!", .driftVisits),
+            .init(.drift, "Jingle Boots. Jump, then stomp, and frozen ice just smashes. Ask me how I know."),
+            .init(.pom, "How do you know?"),
+            .init(.drift, "…The roof of my cloud house is a bit lower than it used to be."),
+            .init(.pom, "Ha! Thank you, Drift. North it is. Santa, here I come!"),
+        ]),
+        "w3-8": Cutscene(theme: "santa", music: "map", santa: true, lines: [
+            .init(.pom, "Santa's workshop… and there he is! Santa! It's me, Pom, from Jingle Peak!"),
+            .init(.santa, "Pom? Never heard of him. The workshop is CLOSED. Christmas is CANCELLED.", .santaGloomy),
+            .init(.pom, "Santa, your eyes have gone all grey. That's the gloom from the star! It got into you."),
+            .init(.santa, "Gloom? Nonsense. I've simply realised that presents are a lot of fuss and bother."),
+            .init(.santa, "In fact, here, have some. They're FULL of fuss and bother!"),
+            .init(.pom, "They're full of gloom! If I whip them back, every one will knock a little gloom out of him."),
+            .init(.pom, "Hold on, Santa. I'm giving you back every single one!"),
+        ]),
     ]
 
     /// The way to a new world, shown once, when the boss before it has been beaten. Keyed by world id.
@@ -95,6 +120,61 @@ public enum Story {
             .init(.drift, "You'd do that? For something I broke?"),
             .init(.pom, "That's what friends are for. Keep the cocoa warm!"),
         ]),
+        "w3": Cutscene(theme: "village", music: "map", lines: [
+            .init(.nutmeg, "Look at that star, Pom. Straight and bright, and the whole tree is twinkling."),
+            .init(.pom, "Nan, look! Something dark just shot out of the star… and it's blowing away north!", .gloomFliesNorth),
+            .init(.drift, "I saw it too! A big gloomy wisp, going faster than any wind I know.", .driftVisits),
+            .init(.pom, "North? What's up north?"),
+            .init(.nutmeg, "Why, the North Pole. And look, a letter's just come. From the Pole itself!", .letter),
+            .init(.nutmeg, "“No more Christmas. The workshop is closed. Signed, S.” Oh my. That's Santa's own handwriting."),
+            .init(.pom, "The gloom! It's got into SANTA!"),
+            .init(.drift, "The North Pole is miles away. Across the frozen sea, the tundra, under the lights in the sky…"),
+            .init(.nutmeg, "There's an old mail plane at the edge of the tundra. If you can reach it, it'll fly you the rest of the way."),
+            .init(.pom, "Then I'm going north. Nobody cancels Christmas, not even Santa. Especially not Santa!"),
+        ]),
+    ]
+
+    /// After Santa is freed and the credits have rolled: the last quest. Santa doesn't say what the reward is.
+    public static let santaQuest = Cutscene(theme: "santa", music: "map", santa: true, lines: [
+        .init(.santa, "Pom. Thank you. I feel like myself again, ho ho! And the workshop is open for Christmas!", .santaFreed),
+        .init(.pom, "You're welcome, Santa. You gave us all quite a fright."),
+        .init(.santa, "One more thing, my young friend. Up and down the mountain, the tree and the road north, there are golden ornaments."),
+        .init(.santa, "66 of them. Find every last one, and bring them all to me here at the workshop.", .ornaments),
+        .init(.pom, "All 66? What for?"),
+        .init(.santa, "Ah, that's a surprise. But I promise you this: it will be a very good reward, and well worth it."),
+        .init(.pom, "Then I'll find every one. See you soon, Santa!"),
+    ])
+
+    /// All 66 golden ornaments are home: Santa gives the rewards.
+    public static let handOver = Cutscene(theme: "santa", music: "map", santa: true, lines: [
+        .init(.santa, "Well I never. Sixty-six golden ornaments, every one of them! Ho ho ho!", .ornaments),
+        .init(.pom, "I promised I'd bring them all. So… what's the surprise?"),
+        .init(.santa, "Two surprises! First: Maker World. My workshop is yours. Build levels of your very own, then share them."),
+        .init(.santa, "And second: the Admin Panel, my own control desk. Jump to any level, any moment. It's on the title screen."),
+        .init(.pom, "My own levels! Thank you, Santa!"),
+        .init(.santa, "Thank YOU, Pom. Merry Christmas!"),
+    ])
+}
+
+/// What rolls past at the end.
+public enum Credits {
+    public static let lines = [
+        "Pom's Jingle Peak",
+        "",
+        "Made by mm-mckenzie",
+        "Made with Claude",
+        "",
+        "Starring",
+        "Pom, the snowman",
+        "Nan Nutmeg, of the Snowman School",
+        "Old Drift, the storm cloud",
+        "The Star, on top of the Great Tree",
+        "Santa, at the North Pole",
+        "",
+        "Every picture, tune and jingle made in code",
+        "",
+        "Thank you for playing!",
+        "Merry Christmas",
     ]
 }
 

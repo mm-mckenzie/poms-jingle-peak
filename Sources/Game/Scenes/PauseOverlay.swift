@@ -10,7 +10,7 @@ final class PauseOverlay: SKNode {
 
     init(scene: LevelScene) {
         level = scene
-        mainMenu = MenuNode(items: ["Resume", "Back to Checkpoint", "Restart Level", "Controls", "Settings", scene.test == nil ? "Quit to Map" : "Quit to Test Panel"])
+        mainMenu = MenuNode(items: ["Resume", "Back to Checkpoint", "Restart Level", "Controls", "Settings", scene.maker != nil ? "Back to Maker" : (scene.test == nil ? "Quit to Map" : "Quit to Admin Panel")])
         super.init()
         let dim = SKSpriteNode(color: SKColor.black.withAlphaComponent(0.55), size: CGSize(width: 1400, height: 800)); addChild(dim)
         addChild(panel)
@@ -34,10 +34,10 @@ final class PauseOverlay: SKNode {
                 switch mainMenu.selected {
                 case 0: level.setPaused(false)
                 case 1: level.setPaused(false); level.session.giveUp()
-                case 2: if let t = level.test { router.goTestRun(t, intro: false) } else { router.goLevel(level.levelId) }
+                case 2: if let m = level.maker { router.goMakerPlay(m) } else if let t = level.test { router.goTestRun(t, intro: false) } else { router.goLevel(level.levelId) }
                 case 3: showControls()
                 case 4: showSettings()
-                default: if level.test != nil { router.goTestPanel() } else { router.goMap() }
+                default: if let m = level.maker { router.finishMakerPlay(m, finished: false) } else if level.test != nil { router.goTestPanel() } else { router.goMap() }
                 }
             }
         case 1:

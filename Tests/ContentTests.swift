@@ -29,7 +29,8 @@ func runContentTests() {
     /// Real physics from checkpoint to checkpoint: every stretch can be crossed, every ornament and peppermint
     /// reached, and even the quickest possible run is long enough to be a proper level.
     let worldTwo = (1...7).map { "w2-\($0)" }
-    for id in worldOne + worldTwo where id != "w1-4" && id != "w2-7" {
+    let worldThree = (1...8).map { "w3-\($0)" }
+    for id in worldOne + worldTwo + worldThree where id != "w1-4" && id != "w2-7" && id != "w3-8" {
         test("testPlayable_\(id)") {
             let def = try LevelLoader.load(id: id, dir: dir)
             let r = Reachability.check(def, checkpointsReachable: true), p = Pathfinder.check(def, mints: r.doubtful)
@@ -38,12 +39,15 @@ func runContentTests() {
             expect(p.openGates.isEmpty, "\(id): gates at columns \(p.openGates) can be passed without their bells")
             // A couple of bonus peppermints may ask for a trick the ordinary route never needs.
             expect(p.missedMints.count <= 3, "\(id) peppermints out of reach: \(p.missedMints)")
-            expect(p.seconds >= 78 && p.seconds <= 125, "\(id) quickest run \(p.seconds)s")
+            // In the plane the screen sets the pace, so that is how long it takes.
+            let paced = { (a: Double, b: Double) in (b - a) * Tuning.tile / def.data.scroll }
+            let seconds = def.data.plane ? paced(def.data.start[0], def.data.goal[0]) : p.seconds
+            expect(seconds >= 78 && seconds <= 125, "\(id) quickest run \(seconds)s")
             // Dying should never cost much: no stretch between checkpoints is long even when played perfectly.
-            for l in p.legs { expect((l.seconds ?? 0) <= 14, "\(id): \(l.seconds!)s from column \(l.from) to \(l.to) without a checkpoint") }
+            for l in p.legs { let s = def.data.plane ? paced(l.from, l.to) : (l.seconds ?? 0); expect(s <= 14, "\(id): \(s)s from column \(l.from) to \(l.to) without a checkpoint") }
             print("  \(id): \(def.map.width) columns, quickest route \(Int(p.seconds))s, \(r.totalPeppermints) peppermints")
             // Signposts must match the level as it is now (tools/levels/build.sh writes them).
-            expect(def.arrows.count >= 10, "\(id) has only \(def.arrows.count) signposts")
+            expect(def.arrows.count >= 10 || def.data.plane, "\(id) has only \(def.arrows.count) signposts")     // in the sky, hoops show the way
             for a in def.arrows { expect(!def.map.tile(Int(a[0]), Int(a[1])).isSolid, "\(id): signpost buried at \(a)") }
             // Slush shafts: the flood must leave a person far more time than a perfect climb needs.
             for s in def.data.actors where s.type == "slush" || s.type == "gloomTide" {
@@ -83,6 +87,61 @@ func runContentTests() {
         for (kind, level) in home {
             expect(seen[level]!.contains(kind) && seen["w2-6"]!.contains(kind), "\(level) or the last branches have lost their \(kind)")
             for (id, kinds) in seen where id != level && id != "w2-6" { expect(!kinds.contains(kind), "\(kind) belongs to \(level) but is in \(id)") }
+        }
+    }
+    test("testEveryNorthStageHasItsOwnIdeas") {
+        let home = ["iceFloe": "w3-1", "seal": "w3-1", "F": "w3-1", "gust": "w3-2", "snowHare": "w3-2", "auroraBridge": "w3-3",
+                    "gloomCloud": "w3-4", "icicleStorm": "w3-4", "toyPress": "w3-5", "lever": "w3-5", "toySoldier": "w3-5",
+                    "ribbon": "w3-6", "paperRolls": "w3-6", "tapeBug": "w3-6"]
+        var seen: [String: Set<String>] = [:]
+        for id in worldThree where id != "w3-8" {
+            let def = try LevelLoader.load(id: id, dir: dir)
+            seen[id] = Set(def.data.actors.map(\.type))
+            if (0..<def.map.width).contains(where: { c in (0..<def.map.height).contains { def.map.tile(c, $0) == .frozen } }) { seen[id]!.insert("F") }
+            expect(def.data.plane == (id == "w3-4"), "\(id): only Flight North is flown")
+            expect(def.data.sections.count == (id == "w3-4" ? 0 : 1), "\(id): power-up stretches")
+        }
+        for (kind, level) in home {
+            let sky = level == "w3-4"            // the plane's sky has no place in the hangar
+            expect(seen[level]!.contains(kind) && (sky || seen["w3-7"]!.contains(kind)), "\(level) or the hangar has lost its \(kind)")
+            for (id, kinds) in seen where id != level && id != "w3-7" { expect(!kinds.contains(kind), "\(kind) belongs to \(level) but is in \(id)") }
+        }
+        for id in ["w3-1", "w3-7"] { expect(try LevelLoader.load(id: id, dir: dir).data.sections.first?.power == .jingleBoots, "\(id) wears the Jingle Boots") }
+    }
+    test("testW3_8SantaBeatable") {
+        let s = LevelSession(def: try LevelLoader.load(id: "w3-8", dir: dir))
+        let (won, deaths) = santaBot(s)
+        expect(won != nil && (won ?? 999) < 110 && (won ?? 0) > 25 && deaths <= 2, "freed at \(won ?? -1)s with \(deaths) deaths")
+    }
+    /// Ice floes sink, so a person must be able to hop from one to the next after a moment's thought, from anywhere on it.
+    test("testIceFloesAreFair") {
+        for id in ["w3-1", "w3-7", "w0-7"] {
+            let def = try LevelLoader.load(id: id, dir: dir)
+            let floes = def.data.actors.filter { $0.type == "iceFloe" }.map(\.at).sorted { $0[0] < $1[0] }
+            for (i, f) in floes.enumerated() {
+                let w = 3.0
+                guard i + 1 < floes.count, floes[i + 1][0] - (f[0] + w) <= 6 else { continue }
+                let next = floes[i + 1]
+                for off in [-24.0, 0, 24] { for wait in [0.1, 0.2] {
+                    let s = LevelSession(def: def); var p = InputState()
+                    for a in s.actors where a.isEnemy { a.alive = false }
+                    let x0 = (f[0] + w / 2) * 64 + off
+                    s.pom.body.box.x = x0 - s.pom.body.box.w / 2; s.pom.body.box.y = f[1] * 64 + 6
+                    while !s.pom.body.onGround && s.pom.isAlive { sessRun(s, 1, held(), prev: &p) }
+                    sessRun(s, sec(wait), held(), prev: &p)
+                    let edge = (f[0] + w) * 64 - 26, target = (next[0] + w / 2) * 64
+                    var t = 0.0, jumped = false, landed = false
+                    while s.pom.isAlive && !landed && t < 2.5 {
+                        let x = s.pom.body.box.center.x
+                        var inp = held(x: jumped && abs(target - x) < 14 ? 0 : 1)
+                        if !jumped && x >= edge { jumped = true }
+                        if jumped && s.pom.body.vel.y >= 0 && t < 3 { inp.jumpHeld = s.pom.body.onGround || s.pom.body.vel.y > 0 }
+                        sessRun(s, 1, inp, prev: &p); t += Tuning.step
+                        landed = jumped && s.pom.body.onGround && s.pom.body.box.minX > edge + 30
+                    }
+                    expect(landed && s.pom.isAlive, "\(id) floe at \(f): missed the next one (off \(off), wait \(wait))")
+                } }
+            }
         }
     }
     test("testPathfinderRejectsImpossibleJump") {
@@ -188,7 +247,7 @@ func runContentTests() {
     }
 
     /// A simple bot (hold right, jump before any pit or step) must survive every Rocket Sled dash, avalanches included.
-    for id in worldOne + ["w0-4"] {
+    for id in worldOne + ["w0-2"] {
         test("testSledDashes_\(id)") {
             let def = try LevelLoader.load(id: id, dir: dir)
             for g in def.data.actors where g.type == "powerupGift" && PowerKind(gift: g.props?["power"]) == .rocketSled {

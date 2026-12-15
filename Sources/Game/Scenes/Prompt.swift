@@ -34,14 +34,14 @@ final class Prompt: SKNode {
         content.setScale(0.6); content.run(.sequence([.scale(to: 1.08, duration: 0.12), .scale(to: 1, duration: 0.1)]))
     }
 
-    static func name(_ p: PowerKind) -> String { [.gustScarf: "Gust Scarf", .rocketSled: "Rocket Sled", .stickyMittens: "Sticky Mittens"][p]! }
-    static func color(_ p: PowerKind) -> SKColor { [.gustScarf: Palette.ice, .rocketSled: Palette.gold, .stickyMittens: Palette.mint][p]! }
+    static func name(_ p: PowerKind) -> String { [.gustScarf: "Gust Scarf", .rocketSled: "Rocket Sled", .stickyMittens: "Sticky Mittens", .jingleBoots: "Jingle Boots"][p]! }
+    static func color(_ p: PowerKind) -> SKColor { [.gustScarf: Palette.ice, .rocketSled: Palette.gold, .stickyMittens: Palette.mint, .jingleBoots: Palette.berry][p]! }
     static func help(_ p: PowerKind) -> String {
-        [.gustScarf: "Jump again in mid-air, then hold Jump to glide", .rocketSled: "It drives itself! Just jump the gaps", .stickyMittens: "Hold toward a wall to cling, then Jump to spring off"][p]!
+        [.gustScarf: "Jump again in mid-air, then hold Jump to glide", .rocketSled: "It drives itself! Just jump the gaps", .stickyMittens: "Hold toward a wall to cling, then Jump to spring off", .jingleBoots: "Press Down in mid-air to stomp through frozen blocks"][p]!
     }
     /// What the post at the end of the stretch says, and the banner as the power goes.
-    static func ends(_ p: PowerKind) -> String { [.gustScarf: "Scarf ends here", .rocketSled: "Sled stops here", .stickyMittens: "Mittens end here"][p]! }
-    private static func over(_ p: PowerKind) -> String { [.gustScarf: "The scarf's wind is used up", .rocketSled: "End of the sled ride", .stickyMittens: "The mittens have lost their stick"][p]! }
+    static func ends(_ p: PowerKind) -> String { [.gustScarf: "Scarf ends here", .rocketSled: "Sled stops here", .stickyMittens: "Mittens end here", .jingleBoots: "Boots end here"][p]! }
+    private static func over(_ p: PowerKind) -> String { [.gustScarf: "The scarf's wind is used up", .rocketSled: "End of the sled ride", .stickyMittens: "The mittens have lost their stick", .jingleBoots: "The boots have lost their jingle"][p]! }
 
     func powerEnded(_ p: PowerKind, at t: Double) {
         show("end.\(p.rawValue)", title: Prompt.over(p), help: "", color: .white, hasBar: false)

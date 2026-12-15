@@ -1,7 +1,7 @@
 import SpriteKit
 
 /// The small buttons around the edge of the title and map screens: a waiting update, the Auto Update switch,
-/// and (only on the tester's Mac) the way into the level-testing panel.
+/// and the way into the Admin Panel (on the tester's Mac, or once Santa has all 66 ornaments).
 final class CornerButtons: SKNode {
     private weak var router: SceneRouter!
     private let hasSwitch: Bool
@@ -23,7 +23,7 @@ final class CornerButtons: SKNode {
         default: break
         }
         if hasSwitch { out.append(("switch", "Auto Update: \(router.save.data.settings.autoUpdate ? "On" : "Off")", CGPoint(x: 135, y: 675), 230, Palette.navy)) }
-        if router.isTester { out.append(("test", "Test Panel", CGPoint(x: hasSwitch ? 135 : 110, y: 610), 180, Palette.navy)) }
+        if router.hasAdminPanel { out.append(("test", "Admin Panel", CGPoint(x: hasSwitch ? 135 : 110, y: 610), 180, Palette.navy)) }
         return out
     }
 

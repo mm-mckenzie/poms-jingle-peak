@@ -63,7 +63,7 @@ class Level:
         s = {"power": power, "start": start, "endX": endX}
         if snow is not None: s["snow"] = snow
         self.meta["sections"].append(s)
-        self.actor("powerupGift", start[0] + 1, start[1], power=0 if power == "gustScarf" else 1)
+        self.actor("powerupGift", start[0] + 1, start[1], power=["gustScarf", "rocketSled", "stickyMittens", "jingleBoots"].index(power))
 
     def save(self):
         text = "\n".join("".join(row) for row in reversed(self.g)) + "\n"

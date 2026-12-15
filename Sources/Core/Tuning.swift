@@ -7,6 +7,13 @@ public enum Tuning {
     public static let maxFrameAccum = 0.25
     public static let gravity = 3600.0
     public static let maxFall = 1500.0
+    /// Jingle Boots: the dive, and the spring off an enemy stomped that way.
+    public static let stompVel = 1500.0
+    /// The little plane: how wide the screen it must stay on is, and how quickly it steers.
+    public static let planeView = 1280.0
+    public static let planeSteer = 300.0
+    public static let planeClimb = 420.0
+    public static let stompBounceVel = 1400.0
     public static let runMax = 520.0
     public static let groundAccel = 4200.0
     public static let groundDecel = 5000.0

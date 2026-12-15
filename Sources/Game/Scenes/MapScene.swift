@@ -45,7 +45,10 @@ final class MapScene: GameScene {
 
     private var manifest: WorldManifest? { router.manifest }
     private var world: Int { router.mapWorld ?? 0 }
-    private func unlocked(_ i: Int) -> Bool { manifest.map { router.save.isUnlocked(ids[i], manifest: $0) } ?? false }
+    private func unlocked(_ i: Int) -> Bool { ids[i] == MapScene.workshop || (manifest.map { router.save.isUnlocked(ids[i], manifest: $0) } ?? false) }
+    /// Santa's Workshop: the last stop on the road north once Santa has asked for the ornaments. Opens Santa's List.
+    static let workshop = "santas-workshop"
+    static let workshopAt = CGPoint(x: 1150, y: 430)
 
     /// Draws one world's map. `slide`: which side it comes in from.
     private func showWorld(_ w: Int, slide: CGFloat) {
@@ -55,9 +58,10 @@ final class MapScene: GameScene {
         // Lessons for a world that is still a secret are left out, like the world itself.
         let levels = m.worlds[w].levels.filter { !m.worlds[w].isTutorial || router.save.isUnlocked($0.id, manifest: m) }
         let done = levels.map { router.save.data.levels[$0.id]?.cleared == true }
-        land.addChild(m.worlds[w].isTutorial ? MapScene.schoolyard() : (m.worlds[w].id == "w2" ? TreeArt.map(lit: Array(done.dropLast()), healed: done.last == true) : MapScene.mountain()))
+        land.addChild(m.worlds[w].isTutorial ? MapScene.schoolyard() : (m.worlds[w].id == "w2" ? TreeArt.map(lit: Array(done.dropLast()), healed: done.last == true) : (m.worlds[w].id == "w3" ? MapScene.north() : MapScene.mountain())))
         ids = levels.map(\.id)
         points = levels.map { CGPoint(x: 140 + CGFloat($0.map[0]) * 1000, y: 90 + CGFloat($0.map[1]) * 560) }
+        if m.worlds[w].id == "w3" && router.save.data.questGiven { ids.append(MapScene.workshop); points.append(MapScene.workshopAt) }
         // Dotted path
         if points.count > 1 {
             let path = CGMutablePath(); path.move(to: points[0])
@@ -69,6 +73,13 @@ final class MapScene: GameScene {
             land.addChild(line)
         }
         for (i, id) in ids.enumerated() {
+            if id == MapScene.workshop {
+                let t = router.save.ornamentTally(m), sign = SKSpriteNode(texture: PropArt.wreathSign().texture, size: CGSize(width: 96, height: 110))
+                sign.anchorPoint = CGPoint(x: 0.5, y: 0); sign.position = points[i]; sign.zPosition = 3; land.addChild(sign)
+                let tally = UIArt.label(router.save.data.rewardsUnlocked ? "★ \(t.have)/\(t.total) ✓" : "★ \(t.have)/\(t.total)", size: 24, color: Palette.gold)
+                tally.position = CGPoint(x: points[i].x, y: points[i].y - 26); tally.zPosition = 4; land.addChild(tally)
+                continue
+            }
             let rec = router.save.data.levels[id]
             let node = SKSpriteNode(texture: EnemyArt.checkpoint(lit: rec?.cleared == true), size: CGSize(width: 48, height: 105))
             node.anchorPoint = CGPoint(x: 0.5, y: 0); node.position = points[i]; node.zPosition = 3
@@ -95,15 +106,19 @@ final class MapScene: GameScene {
         let n = SKNode(); n.position = MapScene.switchAt; n.zPosition = 20
         n.addChild(UIArt.button(m.worlds[world].name, size: CGSize(width: 400, height: 54), fontSize: 28, color: Palette.navy))
         for (d, text) in [(-1, "◀"), (1, "▶")] {
-            guard let w = neighbour(d) else { continue }
+            let name: String
+            if let w = neighbour(d) { name = m.worlds[w].name } else if d > 0 && makerNext { name = "Maker World" } else { continue }
             let b = UIArt.button(text, size: CGSize(width: 70, height: 54), fontSize: 28); b.position.x = CGFloat(d) * 245; n.addChild(b)
-            let l = UIArt.label(m.worlds[w].name, size: 20, color: Palette.gold); l.position.x = CGFloat(d) * 385; n.addChild(l)
+            let l = UIArt.label(name, size: 20, color: Palette.gold); l.position.x = CGFloat(d) * 385; n.addChild(l)
         }
         addChild(n); switcher = n
     }
 
-    /// Past the last world comes the first again.
+    /// Santa's reward: Maker World comes after the last world.
+    private var makerNext: Bool { router.save.data.rewardsUnlocked && neighbour(1) == nil }
+    /// Past the last world comes the first again (or Maker World, once it's open).
     private func changeWorld(_ d: Int) {
+        if d > 0 && makerNext { router.audio?.play(.menuMove); router.goMakerMap(); return }
         guard let seen = manifest.map(router.save.visibleWorlds), seen.count > 1, let w = neighbour(d) ?? (d > 0 ? seen.first : seen.last) else { return }
         router.audio?.play(.menuMove); pomState.facing = Double(d)
         showWorld(w, slide: CGFloat(d))
@@ -125,6 +140,42 @@ final class MapScene: GameScene {
             c.poly([CGPoint(x: 610, y: 680), CGPoint(x: 670, y: 680), CGPoint(x: 640, y: 716)], fill: Palette.pine, width: 3)
         }
         mtn.zPosition = 1; return mtn
+    }
+
+    /// The road north: the frozen sea, the tundra under the northern lights, and Santa's workshop at the Pole.
+    private static func north() -> SKNode {
+        let n = TextureCache.shared.sprite("map.north", size: CGSize(width: 1280, height: 720), anchor: .zero) { c in
+            for (i, col) in NorthArt.auroraColors.enumerated() {                          // the aurora
+                let p = CGMutablePath(), y = 600.0 + Double(i) * 26
+                p.move(to: CGPoint(x: 80, y: y)); p.addCurve(to: CGPoint(x: 1240, y: y + 40), control1: CGPoint(x: 420, y: y + 90), control2: CGPoint(x: 820, y: y - 80))
+                c.addPath(p); c.setStrokeColor(col.withAlphaComponent(0.45).cgColor); c.setLineWidth(18); c.strokePath()
+            }
+            let sea = CGMutablePath(); sea.move(to: CGPoint(x: -40, y: -10)); sea.addLine(to: CGPoint(x: -40, y: 300))
+            sea.addCurve(to: CGPoint(x: 1320, y: 260), control1: CGPoint(x: 400, y: 280), control2: CGPoint(x: 900, y: 200)); sea.addLine(to: CGPoint(x: 1320, y: -10)); sea.closeSubpath()
+            c.fillStroke(sea, fill: SKColor(hex: 0x2C5E8A), width: 6)
+            for (x, y, w) in [(90.0, 120.0, 90.0), (230, 70, 70), (360, 150, 80), (520, 90, 100), (700, 140, 70), (880, 80, 90)] {     // floes
+                c.ellipse(CGRect(x: x, y: y, width: w, height: w * 0.3), fill: SKColor(hex: 0xDDEFFA), width: 4)
+            }
+            let land = CGMutablePath(); land.move(to: CGPoint(x: -40, y: 250)); land.addCurve(to: CGPoint(x: 1320, y: 300), control1: CGPoint(x: 300, y: 420), control2: CGPoint(x: 800, y: 300))
+            land.addLine(to: CGPoint(x: 1320, y: 560)); land.addCurve(to: CGPoint(x: -40, y: 470), control1: CGPoint(x: 900, y: 600), control2: CGPoint(x: 300, y: 440)); land.closeSubpath()
+            c.fillStroke(land, fill: SKColor(hex: 0xD3D7E6), width: 6)
+            let pole = CGMutablePath(); pole.move(to: CGPoint(x: 600, y: 480)); pole.addCurve(to: CGPoint(x: 1320, y: 470), control1: CGPoint(x: 800, y: 620), control2: CGPoint(x: 1100, y: 640))
+            pole.addLine(to: CGPoint(x: 1320, y: 300)); pole.addCurve(to: CGPoint(x: 600, y: 480), control1: CGPoint(x: 1000, y: 330), control2: CGPoint(x: 760, y: 380)); pole.closeSubpath()
+            c.fillStroke(pole, fill: Palette.snowWhite, width: 6)
+            let x = 1060.0, y = 520.0                                                           // Santa's workshop
+            c.roundRect(CGRect(x: x, y: y, width: 170, height: 96), 6, fill: Palette.candyRed)
+            c.poly([CGPoint(x: x - 16, y: y + 92), CGPoint(x: x + 186, y: y + 92), CGPoint(x: x + 85, y: y + 158)], fill: Palette.snowWhite)
+            c.roundRect(CGRect(x: x + 66, y: y, width: 38, height: 58), 10, fill: Palette.wood)
+            for k in [18.0, 122] { c.roundRect(CGRect(x: x + k, y: y + 40, width: 30, height: 30), 4, fill: Palette.windowGlow) }
+            c.line(CGPoint(x: x + 210, y: y), CGPoint(x: x + 210, y: y + 120), color: Palette.outline, width: 9)     // the North Pole itself
+            c.line(CGPoint(x: x + 210, y: y), CGPoint(x: x + 210, y: y + 120), color: Palette.scarfWhite, width: 5)
+            c.circle(CGPoint(x: x + 210, y: y + 126), 9, fill: Palette.gold, width: 3)
+            let px = 640.0, py = 330.0                                                         // the mail plane, waiting
+            c.roundRect(CGRect(x: px, y: py, width: 80, height: 22), 11, fill: Palette.candyRed, width: 4)
+            c.roundRect(CGRect(x: px + 24, y: py - 8, width: 36, height: 10), 5, fill: SKColor(hex: 0xC02A3A), width: 3)
+            c.poly([CGPoint(x: px + 4, y: py + 18), CGPoint(x: px - 4, y: py + 38), CGPoint(x: px + 16, y: py + 22)], fill: Palette.candyRed, width: 3)
+        }
+        n.zPosition = 1; return n
     }
 
     /// Gentle snowy hills rising to Nan's schoolhouse.
@@ -155,7 +206,7 @@ final class MapScene: GameScene {
     func updateName() {
         nameLabel?.removeFromParent()
         guard !ids.isEmpty else { return }
-        let name = (try? LevelLoader.load(id: ids[index], dir: router.resources))?.data.name ?? ids[index]
+        let name = ids[index] == MapScene.workshop ? "Santa's Workshop" : (try? LevelLoader.load(id: ids[index], dir: router.resources))?.data.name ?? ids[index]
         let l = UIArt.label("\(index + 1). \(name)", size: 44, color: Palette.scarfWhite)
         l.position = CGPoint(x: 640, y: 670); l.zPosition = 20
         addChild(l); nameLabel = l
@@ -167,10 +218,14 @@ final class MapScene: GameScene {
     func level(at p: CGPoint) -> Int? {
         guard let m = router.manifest else { return nil }
         return points.indices.first { i in
-            abs(p.x - points[i].x - 15) < 62 && p.y > points[i].y - 22 && p.y < points[i].y + 112 && router.save.isUnlocked(ids[i], manifest: m)
+            abs(p.x - points[i].x - 15) < 62 && p.y > points[i].y - 22 && p.y < points[i].y + 112 && (ids[i] == MapScene.workshop || router.save.isUnlocked(ids[i], manifest: m))
         }
     }
-    func play() { guard unlocked(index) else { return }; router.audio?.play(.menuSelect); router.startLevel(ids[index]) }
+    func play() {
+        guard unlocked(index) else { return }
+        router.audio?.play(.menuSelect)
+        if ids[index] == MapScene.workshop { router.lastLevelPlayed = MapScene.workshop; router.goSantasList() } else { router.startLevel(ids[index]) }
+    }
 
     override func tick(input: InputState, dt: Double) {
         if card.tick(confirm: router.input.confirmPressed || input.jumpPressed, back: input.pausePressed, click: click, dt: dt) { return }
@@ -187,7 +242,7 @@ final class MapScene: GameScene {
         lastUp = up
         if let c = click, abs(c.y - MapScene.switchAt.y) < 30 {
             let x = c.x - MapScene.switchAt.x
-            for d in [-1, 1] where abs(x - CGFloat(d) * 330) < 130 && neighbour(d) != nil { changeWorld(d); return }     // the arrow or the name beside it
+            for d in [-1, 1] where abs(x - CGFloat(d) * 330) < 130 && (neighbour(d) != nil || d > 0 && makerNext) { changeWorld(d); return }     // the arrow or the name beside it
         }
         if !points.isEmpty {
             let target = points[index]
@@ -201,7 +256,7 @@ final class MapScene: GameScene {
         let axis = input.moveX > 0.5 ? 1 : (input.moveX < -0.5 ? -1 : 0)
         if axis != 0, let last = lastAxis, axis != last, let m = router.manifest {
             let ni = index + axis
-            if ni >= 0 && ni < ids.count && router.save.isUnlocked(ids[ni], manifest: m) {
+            if ni >= 0 && ni < ids.count && (ids[ni] == MapScene.workshop || router.save.isUnlocked(ids[ni], manifest: m)) {
                 index = ni; router.audio?.play(.menuMove); updateName()
                 pomState.facing = Double(axis)
             }

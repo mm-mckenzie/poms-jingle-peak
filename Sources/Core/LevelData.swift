@@ -1,19 +1,22 @@
 import Foundation
 
 public enum PowerKind: String, Codable {
-    case gustScarf, rocketSled, stickyMittens
+    case gustScarf, rocketSled, stickyMittens, jingleBoots
     /// What a gift holds, from its `power` property.
-    public init(gift v: Double?) { self = (v ?? 0) >= 2 ? .stickyMittens : ((v ?? 0) >= 1 ? .rocketSled : .gustScarf) }
+    public init(gift v: Double?) {
+        let v = v ?? 0
+        self = v >= 3 ? .jingleBoots : (v >= 2 ? .stickyMittens : (v >= 1 ? .rocketSled : .gustScarf))
+    }
 }
 
 /// JSON sidecar for a level. Coordinates are tile units, y counted from the bottom.
 public struct LevelData: Codable {
-    public struct ActorSpec: Codable {
+    public struct ActorSpec: Codable, Equatable {
         public var type: String
         public var at: [Double]
         public var props: [String: Double]?
     }
-    public struct RopeSpec: Codable {
+    public struct RopeSpec: Codable, Equatable {
         public var kind: String
         public var at: [Double]
         public var length: Double
@@ -47,9 +50,12 @@ public struct LevelData: Codable {
     public var darkRows: [[Double]]
     /// Tutorial levels only.
     public var lessons: [Lesson]
+    /// Flying the little plane: the screen moves on by itself at `scroll` px/s.
+    public var plane: Bool
+    public var scroll: Double
 
     enum CodingKeys: String, CodingKey {
-        case id, name, theme, music, snow, start, goal, checkpoints, actors, ropes, sections, boss, dark, lessons, climb, darkRows
+        case id, name, theme, music, snow, start, goal, checkpoints, actors, ropes, sections, boss, dark, lessons, climb, darkRows, plane, scroll
     }
 
     public init(from decoder: Decoder) throws {
@@ -70,6 +76,16 @@ public struct LevelData: Codable {
         lessons = try c.decodeIfPresent([Lesson].self, forKey: .lessons) ?? []
         climb = try c.decodeIfPresent(Bool.self, forKey: .climb) ?? false
         darkRows = try c.decodeIfPresent([[Double]].self, forKey: .darkRows) ?? []
+        plane = try c.decodeIfPresent(Bool.self, forKey: .plane) ?? false
+        scroll = try c.decodeIfPresent(Double.self, forKey: .scroll) ?? 360
+    }
+
+    /// For the route checks: where Pom wears the Jingle Boots, a frozen block is something he stands on and can stomp
+    /// down through, much like a candy-cane platform he drops through.
+    public static func frozenAsPlatforms(_ map: inout TileMap, _ data: LevelData) {
+        for s in data.sections where s.power == .jingleBoots && !data.climb {
+            for c in max(0, Int(s.start[0]))...min(map.width - 1, Int(s.endX)) { for r in 0..<map.height where map.tile(c, r) == .frozen { map.set(c, r, .oneWay) } }
+        }
     }
 
     /// How far into the level a spot is, in tiles: the column, or the row when climbing.

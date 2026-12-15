@@ -77,6 +77,8 @@ open class Actor {
     }
     /// Upward push on Pom (px/s²) while he is inside; `clock` is the level's own clock.
     open func lift(for box: AABB, clock: Double) -> Double { 0 }
+    /// Sideways push on Pom (px/s) while he is inside.
+    open func push(for box: AABB, clock: Double) -> Double { 0 }
     /// Restore spawn state (enemies after Pom respawns).
     open func reset() { box = spawnBox; vel = .zero; alive = true; age = 0; facing = props["facing"].map { $0 >= 0 ? 1 : -1 } ?? -1 }
 
@@ -156,6 +158,23 @@ public enum ActorRegistry {
         register("starBulb", StarBulb.self)
         register("gloomShard", GloomShard.self)
         register("gloomBeam", GloomBeam.self)
+        register("iceFloe", IceFloe.self)
+        register("seal", Seal.self)
+        register("gust", Gust.self)
+        register("snowHare", SnowHare.self)
+        register("auroraBridge", AuroraBridge.self)
+        register("toyPress", ToyPress.self)
+        register("lever", Lever.self)
+        register("toySoldier", ToySoldier.self)
+        register("ribbon", Ride.self)
+        register("paperRolls", PaperRolls.self)
+        register("paperRoll", PaperRoll.self)
+        register("tapeBug", TapeBug.self)
+        register("gloomCloud", GloomCloud.self)
+        register("icicleStorm", IcicleStorm.self)
+        register("gloomSanta", GloomSanta.self)
+        register("gloomPresent", GloomPresent.self)
+        register("shockwave", Shockwave.self)
     }
 
     public static var registeredKinds: Set<String> { Set(types.keys) }

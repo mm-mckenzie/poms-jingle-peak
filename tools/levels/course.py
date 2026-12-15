@@ -3,7 +3,8 @@ Everything else is a hand-drawn room: see rooms.py. tools/Pathfinder.swift then 
 checkpoint-to-checkpoint stretch can be crossed with Pom's real physics."""
 from lvl import Level
 
-FOES = {"g": "grumpyGift", "h": "hollyHedgehog", "f": "fruitcakeBlob", "n": "nutcracker"}
+FOES = {"g": "grumpyGift", "h": "hollyHedgehog", "f": "fruitcakeBlob", "n": "nutcracker",
+        "s": "seal", "a": "snowHare", "t": "toySoldier", "x": "tapeBug"}
 
 class Course:
     def __init__(self, L, x, h, floor="#"):

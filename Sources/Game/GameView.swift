@@ -28,8 +28,13 @@ final class GameView: SKView {
         guard let s = scene as? GameScene else { return nil }
         return (s, convert(convert(e.locationInWindow, from: nil), to: s))
     }
-    override func mouseMoved(with e: NSEvent) { if let (s, p) = scenePoint(e) { s.pointer = p } }
-    override func mouseDown(with e: NSEvent) { if let (s, p) = scenePoint(e) { s.pointer = p; s.click = p } }
+    override func mouseMoved(with e: NSEvent) { if let (s, p) = scenePoint(e) { s.pointer = p; s.lastPointer = p } }
+    override func mouseDown(with e: NSEvent) { if let (s, p) = scenePoint(e) { s.pointer = p; s.click = p; s.lastPointer = p; s.leftHeld = true } }
+    override func mouseDragged(with e: NSEvent) { if let (s, p) = scenePoint(e) { s.pointer = p; s.lastPointer = p } }
+    override func mouseUp(with e: NSEvent) { if let (s, _) = scenePoint(e) { s.leftHeld = false } }
+    override func rightMouseDown(with e: NSEvent) { if let (s, p) = scenePoint(e) { s.pointer = p; s.lastPointer = p; s.rightHeld = true } }
+    override func rightMouseDragged(with e: NSEvent) { if let (s, p) = scenePoint(e) { s.pointer = p; s.lastPointer = p } }
+    override func rightMouseUp(with e: NSEvent) { if let (s, _) = scenePoint(e) { s.rightHeld = false } }
 }
 
 /// Base class for every scene: logical 1280×720, fed input once per frame.
@@ -39,6 +44,9 @@ class GameScene: SKScene {
     /// Where the mouse last moved to / clicked, in scene coordinates. Cleared after each tick.
     var pointer: CGPoint?
     var click: CGPoint?
+    /// Mouse buttons held down, and where the mouse was last seen while dragging (kept between frames).
+    var leftHeld = false, rightHeld = false
+    var lastPointer: CGPoint?
 
     init(router: SceneRouter) {
         self.router = router

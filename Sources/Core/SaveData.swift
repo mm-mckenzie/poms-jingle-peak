@@ -37,6 +37,12 @@ public struct SaveData: Codable, Equatable {
     public var announcedLessons: [String] = []
     /// Worlds whose arrival cutscene has been shown.
     public var arrivals: [String] = []
+    /// Santa has asked for every golden ornament (after his fight and the credits).
+    public var questGiven = false
+    /// Every ornament went to Santa: Maker World and the Admin Panel are open for good.
+    public var rewardsUnlocked = false
+    /// The credits have rolled once, so now they can be skipped.
+    public var creditsSeen = false
 
     public init() {}
     public init(from decoder: Decoder) throws {
@@ -47,6 +53,9 @@ public struct SaveData: Codable, Equatable {
         greetedVersion = try c.decodeIfPresent(String.self, forKey: .greetedVersion) ?? ""
         announcedLessons = try c.decodeIfPresent([String].self, forKey: .announcedLessons) ?? []
         arrivals = try c.decodeIfPresent([String].self, forKey: .arrivals) ?? []
+        questGiven = try c.decodeIfPresent(Bool.self, forKey: .questGiven) ?? false
+        rewardsUnlocked = try c.decodeIfPresent(Bool.self, forKey: .rewardsUnlocked) ?? false
+        creditsSeen = try c.decodeIfPresent(Bool.self, forKey: .creditsSeen) ?? false
     }
 }
 
@@ -148,6 +157,39 @@ extension SaveStore {
         }.map(\.id)
     }
     public func announced(lessons: [String]) { data.announcedLessons += lessons; save() }
+
+    // ── Santa's quest ──
+    /// Golden ornaments found in the story worlds (Snowman School doesn't count), and which levels still hide some.
+    public func ornamentTally(_ m: WorldManifest) -> (have: Int, total: Int, missing: [(id: String, count: Int)]) {
+        let levels = m.worlds.filter { !$0.isTutorial }.flatMap(\.levels)
+        var have = 0, missing: [(id: String, count: Int)] = []
+        for l in levels {
+            let got = Set(data.levels[l.id]?.ornaments ?? []).intersection(0..<3).count
+            have += got
+            if got < 3 { missing.append((l.id, 3 - got)) }
+        }
+        return (have, levels.count * 3, missing)
+    }
+    /// Gives Santa the ornaments. Only works with every one of them; the rewards then stay unlocked for good.
+    @discardableResult public func handOver(_ m: WorldManifest) -> Bool {
+        let t = ornamentTally(m)
+        guard t.have == t.total else { return false }
+        data.questGiven = true; data.rewardsUnlocked = true; save()
+        return true
+    }
+    public enum Finale: Equatable { case quest, handOver }
+    /// What follows the credits: Santa's quest the first time, and straight away the hand-over if every ornament is already found.
+    /// Santa has been beaten but his quest was never given (the game was quit before the credits finished).
+    public func finaleOwed(_ m: WorldManifest) -> Bool {
+        guard !data.questGiven, !data.rewardsUnlocked, let boss = m.worlds.last(where: { !$0.isTutorial })?.levels.last?.id else { return false }
+        return isCleared(boss)
+    }
+    public func finale(_ m: WorldManifest) -> [Finale] {
+        guard !data.rewardsUnlocked else { return [] }
+        let all = { let t = self.ornamentTally(m); return t.have == t.total }()
+        if !data.questGiven { return all ? [.quest, .handOver] : [.quest] }
+        return []
+    }
     /// The level the map points at when a world is shown: the next lesson in the tutorial, elsewhere the furthest open level.
     public func startLevel(world w: Int, manifest m: WorldManifest) -> Int {
         let ids = m.worlds[w].levels.map(\.id)

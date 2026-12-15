@@ -19,6 +19,8 @@ struct DebugOptions {
     var showUpdated = false
     var showUpdate: String?    // pretend an update is "getting" or "ready"
     var noLessons = false
+    /// Where the community hub's list is read from (a file:// list, or a dead address to see the offline message).
+    var hubURL: URL?
     var offscreen = false  // draw without a window (works while the screen is locked)
     var tour: String?      // folder for a picture of the level at every checkpoint
     var tourShift = 0.0    // …taken this many tiles further on
@@ -42,6 +44,7 @@ struct DebugOptions {
             case "--show-updated": o.showUpdated = true
             case "--show-update": o.showUpdate = next; i += 1
             case "--no-lessons": o.noLessons = true
+            case "--hub-url": o.hubURL = URL(string: next ?? ""); i += 1
             case "--allow-updates": o.allowUpdates = true
             case "--autoplay": o.autoplay = true
             case "--defeat-boss": o.defeatBoss = true

@@ -11,6 +11,12 @@ final class InputManager {
     var onControllerDisconnected: (() -> Void)?
     var onFocusLost: (() -> Void)?
     var forced: InputState?   // debug autoplay
+    /// Letters typed since they were last taken (for naming a maker level); "\u{8}" is Delete.
+    private var typed: [Character] = []
+    private var undoTapped = false
+    /// ⌘Z since the last call.
+    func takeUndo() -> Bool { defer { undoTapped = false }; return undoTapped }
+    func takeTyped() -> [Character] { defer { typed.removeAll() }; return typed }
 
     // macOS virtual key codes
     enum K {
@@ -26,10 +32,15 @@ final class InputManager {
             guard let self else { return e }
             // Always honour key releases (even with ⌘ held) so no key gets stuck "down".
             if e.type == .keyUp { self.keys.remove(e.keyCode); return e.modifierFlags.contains(.command) ? e : nil }
-            if e.modifierFlags.contains(.command) { return e }   // let menu shortcuts through
+            if e.modifierFlags.contains(.command) {     // let menu shortcuts through, apart from ⌘Z (undo in the maker)
+                if e.type == .keyDown && e.keyCode == K.z { self.undoTapped = true; return nil }
+                return e
+            }
             switch e.type {
             case .keyDown:
                 if !e.isARepeat { self.tapped.insert(e.keyCode) }
+                if e.keyCode == 51 { self.typed.append("\u{8}") } else if let ch = e.characters?.first, !ch.isNewline, ch.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && $0.value < 0xF700 }) { self.typed.append(ch) }
+                if self.typed.count > 64 { self.typed.removeFirst(self.typed.count - 64) }
                 self.keys.insert(e.keyCode)
                 NSCursor.setHiddenUntilMouseMoves(true)
                 return nil

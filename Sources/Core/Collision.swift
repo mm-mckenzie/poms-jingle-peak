@@ -27,7 +27,7 @@ public enum Collision {
     /// so fast bodies never tunnel through one-tile walls or floors.
     @discardableResult
     public static func move(_ b: inout Body, dt: Double, map: inout TileMap,
-                            dropThrough: Bool = false, smash: Bool = false) -> CollisionResult {
+                            dropThrough: Bool = false, smash: Bool = false, stomp: Bool = false) -> CollisionResult {
         var r = CollisionResult()
         let maxMove = max(abs(b.vel.x), abs(b.vel.y)) * dt
         let n = max(1, Int(ceil(maxMove / Tuning.maxSubstepMove)))
@@ -64,7 +64,7 @@ public enum Collision {
                         var blocks = t.isSolid
                         if t == .oneWay && sy < 0 && !dropThrough && prevBottom >= cell.maxY - eps { blocks = true }
                         guard blocks else { continue }
-                        if smash && t == .breakable {
+                        if (smash && t == .breakable) || (stomp && sy < 0 && t == .frozen) {
                             map.set(col, row, .empty); r.smashed.append((col, row)); continue
                         }
                         if sy < 0 {

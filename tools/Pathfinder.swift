@@ -34,13 +34,14 @@ enum Pathfinder {
         for s in data.sections where !data.climb {     // the sled smashes through ice walls
             for c in Int(s.start[0])...Int(s.endX) { for r in 0..<map.height where map.tile(c, r) == .breakable && data.power(at: Double(c)) == .rocketSled { map.set(c, r, .empty) } }
         }
+        LevelData.frozenAsPlatforms(&map, data)
         var props = Props()
-        props.winds = data.actors.filter { $0.type == "windZone" || $0.type == "candle" }.compactMap { ActorRegistry.make(kind: $0.type, at: $0.at, props: $0.props) }
+        props.winds = data.actors.filter { $0.type == "windZone" || $0.type == "candle" || $0.type == "gust" }.compactMap { ActorRegistry.make(kind: $0.type, at: $0.at, props: $0.props) }
         props.springs = data.actors.filter { $0.type == "marshmallow" }.compactMap { ActorRegistry.make(kind: $0.type, at: $0.at, props: $0.props)?.box }
         let others = data.actors.compactMap { ActorRegistry.make(kind: $0.type, at: $0.at, props: $0.props) }
         props.poppers = others.compactMap { $0 as? Popper }; props.platforms = others.compactMap { $0 as? Platform }
         let gates = others.compactMap { $0 as? Gate }
-        let bells = data.actors.filter { $0.type == "bell" || $0.type == "snowLauncher" }
+        let bells = data.actors.filter { $0.type == "bell" || $0.type == "snowLauncher" || $0.type == "lever" }
         let ropes = data.ropes.compactMap { Rope(spec: $0) }
 
         struct Stop { let at: [Double]; let kind: String; var bell: Double? = nil }
@@ -176,6 +177,7 @@ enum Pathfinder {
             for p in plats where p.timed && close(p, b.box.x, b.box.y) { let q = p.props["period"] ?? (p is Twinkle ? 4 : 6); loop = loop == 0 || loop == q ? q : Platform.cycle }
             for w in winds { if let q = w.props["period"], b.box.y > w.box.minY - 400, b.box.y < w.box.maxY + 200 { loop = loop == 0 || loop == q ? q : Platform.cycle } }
             if loop > 0 { when = 1 + Int32(n.t.truncatingRemainder(dividingBy: loop) * 4) }
+            if data.plane { when = 1 + Int32(n.t * 4) }
             if let r = n.ride { when += Int32(100 + r.index * 200) + Int32(r.t * 4) }
             return Key(a: Int32(b.box.x / 22), b: Int32((b.box.y + 1000) / 22), c: Int32(b.vel.x / 170) * 100 + Int32(b.vel.y / 220) + sw * 10_000, d: (st * 16 + flags) &+ when &* 20_000)
         }
@@ -184,6 +186,8 @@ enum Pathfinder {
         let pit = data.climb ? from.y - LevelSession.fallRows * Tuning.tile : -60      // dropped too far
 
         var start = Node(pom: Pom(at: from), input: InputState(), pend: nil, t: 0)
+        let view0 = Plane.viewStart(from.x), viewEnd = max(0, map.pixelWidth - Tuning.planeView)
+        if data.plane { start.pom.plane = data.scroll; start.pom.body.vel.x = data.scroll }
         start.pom.power = powers[powerIndex(start.pom.body.box)]
         var heap = Heap(); var nodes = [start]; var seen: Set<Key> = [key(start)]
         heap.push(h(start.pom), 0)
@@ -196,20 +200,21 @@ enum Pathfinder {
                 if aboard && act.moveY != 0 || aboard && act.rollHeld || aboard && act.jumpHeld && act.moveX != 0 { continue }   // in a cannon: just choose where to steer next, or bail out with Jump
                 let drop = act.moveY < 0 && act.jumpHeld       // down through a candy-cane platform
                 if drop { guard case .normal = n.pom.state, n.pom.body.onGround, n.pom.body.groundTile == .oneWay, !n.input.jumpHeld else { continue } }
-                switch n.pom.state {
+                if !data.plane { switch n.pom.state {
                 case .climbing: if act.rollHeld { continue }
                 case .swinging: if act.rollHeld || act.moveY != 0 { continue }
                 default: if act.moveY != 0 && !drop || (act.rollHeld && !n.pom.body.onGround) { continue }
-                }
+                } }
                 if n.pom.isRolling && act.jumpHeld { continue }
+                if data.plane && (act.rollHeld || act.moveY < 0 && act.jumpHeld) { continue }
                 var m = n; var prev = n.input; var ok = true, reached = false
                 var active = -1
                 if case .swinging(let r) = m.pom.state, let p = m.pend { ropes[r].pendulum = p; active = r }
                 for _ in 0..<macro {
                     let e = act.withEdges(previous: prev); prev = act
                     m.pom.power = powers[powerIndex(m.pom.body.box)]
-                    var lift = 0.0
-                    if m.pom.power == .gustScarf || !winds.isEmpty { for w in winds where abs(w.box.center.x - m.pom.body.box.center.x) < 800 { lift += w.lift(for: m.pom.body.box, clock: m.t + Tuning.step) } }
+                    var lift = 0.0, push = 0.0
+                    if m.pom.power == .gustScarf || !winds.isEmpty { for w in winds where abs(w.box.center.x - m.pom.body.box.center.x) < 800 + w.box.w { lift += w.lift(for: m.pom.body.box, clock: m.t + Tuning.step); push += w.push(for: m.pom.body.box, clock: m.t + Tuning.step) } }
                     let feet = m.pom.body.box.minY, oldRide = m.ride
                     if let r = m.ride { m.ride = r.t + Tuning.step >= plats[r.index].rideLength! ? nil : Ridden(index: r.index, t: r.t + Tuning.step) }
                     let t0 = m.t, t1 = m.t + Tuning.step
@@ -219,6 +224,8 @@ enum Pathfinder {
                     let standing = m.pom.platform
                     let bottom = m.pom.body.box.minY
                     _ = m.pom.step(e, dt: Tuning.step, map: &map, ropes: &ropes, windLift: lift)
+                    Gusts.blow(&m.pom, push, map: &map)
+                    if data.plane && !Plane.keep(&m.pom, view: min(viewEnd, view0 + data.scroll * (m.t + Tuning.step)), map: &map) { ok = false; break }
                     var held = false
                     for i in near {
                         guard let a = was(i), let b = isNow(i), Platforms.lands(m.pom, prevBottom: i == standing ? bottom : feet, from: i == standing ? b : a, to: b) else { continue }

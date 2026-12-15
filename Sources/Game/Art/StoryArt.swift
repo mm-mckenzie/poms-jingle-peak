@@ -29,6 +29,49 @@ enum StoryArt {
             c.addPath(smile); c.setStrokeColor(Palette.outline.cgColor); c.setLineWidth(4); c.strokePath()
         }
     }
+    /// Santa: round, red and jolly; or, while the gloom has him, grey-violet with dull grey eyes.
+    static func santa(gloomy: Bool) -> SKSpriteNode {
+        TextureCache.shared.sprite("story.santa.\(gloomy)", size: CGSize(width: 210, height: 270), anchor: CGPoint(x: 0.5, y: 0)) { c in
+            let coat = gloomy ? SKColor(hex: 0x5E3E7A) : Palette.candyRed, trim = gloomy ? SKColor(hex: 0xB9B2C6) : Palette.snowWhite
+            let skin = SKColor(hex: gloomy ? 0xC9B3B8 : 0xF6C6A8)
+            for x in [72.0, 138] { c.roundRect(CGRect(x: x - 22, y: 2, width: 44, height: 30), 10, fill: Palette.coal) }       // boots
+            c.roundRect(CGRect(x: 8, y: 70, width: 50, height: 34), 16, fill: coat)                                         // arms
+            c.roundRect(CGRect(x: 152, y: 70, width: 50, height: 34), 16, fill: coat)
+            for x in [16.0, 194] { c.circle(CGPoint(x: x, y: 86), 15, fill: Palette.coal) }                               // mittens
+            c.roundRect(CGRect(x: 34, y: 24, width: 142, height: 132), 60, fill: coat)                                     // tummy
+            c.roundRect(CGRect(x: 36, y: 24, width: 138, height: 16), 8, fill: trim)
+            c.roundRect(CGRect(x: 97, y: 24, width: 16, height: 128), 8, fill: trim)
+            c.roundRect(CGRect(x: 36, y: 74, width: 138, height: 18), 6, fill: Palette.coal)                              // belt
+            c.roundRect(CGRect(x: 89, y: 70, width: 32, height: 26), 5, fill: gloomy ? SKColor(hex: 0x8C8296) : Palette.gold, width: 3)
+            c.circle(CGPoint(x: 105, y: 178), 44, fill: skin)                                                              // face
+            let beard = CGMutablePath()
+            beard.move(to: CGPoint(x: 58, y: 182)); beard.addQuadCurve(to: CGPoint(x: 105, y: 96), control: CGPoint(x: 52, y: 110))
+            beard.addQuadCurve(to: CGPoint(x: 152, y: 182), control: CGPoint(x: 158, y: 110))
+            beard.addQuadCurve(to: CGPoint(x: 58, y: 182), control: CGPoint(x: 105, y: 150)); beard.closeSubpath()
+            c.fillStroke(beard, fill: trim)
+            c.roundRect(CGRect(x: 80, y: 156, width: 50, height: 16), 8, fill: trim, width: 3)                             // moustache
+            c.circle(CGPoint(x: 105, y: 172), 8, fill: SKColor(hex: gloomy ? 0xA08A95 : 0xE8857A))                          // nose
+            for x in [88.0, 122] {
+                if gloomy { c.roundRect(CGRect(x: x - 8, y: 186, width: 16, height: 6), 3, fill: SKColor(hex: 0x4A4A55), width: 0) }
+                else { c.circle(CGPoint(x: x, y: 190), 5.5, fill: Palette.coal, width: 0) }
+            }
+            if !gloomy { for x in [70.0, 140] { c.circle(CGPoint(x: x, y: 170), 8, fill: SKColor(hex: 0xFF9C8A, alpha: 0.7), width: 0) } }
+            let hat = CGMutablePath()                                                                                         // hat, flopping right
+            hat.move(to: CGPoint(x: 60, y: 206)); hat.addQuadCurve(to: CGPoint(x: 178, y: 236), control: CGPoint(x: 110, y: 290))
+            hat.addQuadCurve(to: CGPoint(x: 150, y: 206), control: CGPoint(x: 150, y: 240)); hat.closeSubpath()
+            c.fillStroke(hat, fill: coat)
+            c.roundRect(CGRect(x: 54, y: 198, width: 102, height: 22), 11, fill: trim)
+            c.circle(CGPoint(x: 180, y: 232), 14, fill: trim)
+        }
+    }
+    /// A letter in its envelope, sealed with a red blob.
+    static func letter() -> SKSpriteNode {
+        TextureCache.shared.sprite("story.letter", size: CGSize(width: 90, height: 64), anchor: CGPoint(x: 0.5, y: 0.5)) { c in
+            c.roundRect(CGRect(x: 4, y: 4, width: 82, height: 56), 6, fill: Palette.scarfWhite)
+            c.poly([CGPoint(x: 6, y: 58), CGPoint(x: 45, y: 26), CGPoint(x: 84, y: 58)], fill: Palette.scarfWhite)
+            c.circle(CGPoint(x: 45, y: 28), 9, fill: Palette.candyRed)
+        }
+    }
     /// The great tree far away on its mountain.
     static func farPeak() -> SKSpriteNode {
         TextureCache.shared.sprite("story.peak", size: CGSize(width: 420, height: 330), anchor: CGPoint(x: 0.5, y: 0)) { c in

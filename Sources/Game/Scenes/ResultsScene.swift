@@ -36,7 +36,7 @@ final class ResultsScene: GameScene {
         guard t > 0.5 else { return }
         if anyConfirm(input) {
             router.audio?.play(.menuSelect)
-            if result.boss { router.goEnding(world: result.levelId.hasPrefix("w2") ? 2 : 1) } else { router.goMap() }
+            if result.boss { router.goEnding(world: result.levelId.hasPrefix("w3") ? 3 : (result.levelId.hasPrefix("w2") ? 2 : 1)) } else { router.goMap() }
         }
     }
 }
@@ -46,6 +46,7 @@ final class EndingScene: GameScene {
     private let world: Int, then: () -> Void
     init(router: SceneRouter, world: Int, then: @escaping () -> Void) { self.world = world; self.then = then; super.init(router: router) }
     required init?(coder: NSCoder) { fatalError() }
+    static let santaText = "Santa is himself again! The workshop hums, the toy soldiers march, and the sleigh is packed. Christmas is coming, all the way from the North Pole to Jingle Peak."
     static let text = "Old Drift got his very first present! The great tree lights up and everyone on Jingle Peak has a merry Christmas. But what's that flicker up on the star…?"
     let pom = PomNode()
     var pomState = Pom(at: .zero)
@@ -68,14 +69,18 @@ final class EndingScene: GameScene {
             c.poly([CGPoint(x: 210, y: 556), CGPoint(x: 220, y: 532), CGPoint(x: 246, y: 528), CGPoint(x: 226, y: 512), CGPoint(x: 232, y: 486), CGPoint(x: 210, y: 500), CGPoint(x: 188, y: 486), CGPoint(x: 194, y: 512), CGPoint(x: 174, y: 528), CGPoint(x: 200, y: 532)], fill: Palette.gold, width: 3)
         }
         tree.position = CGPoint(x: 640, y: 60); tree.zPosition = 5; addChild(tree)
-        if world == 2 {
+        if world == 3 {
+            let santa = StoryArt.santa(gloomy: false); santa.position = CGPoint(x: 930, y: 60); santa.xScale = -1; santa.zPosition = 8; addChild(santa)
+            santa.run(.repeatForever(.sequence([.scaleY(to: 1.04, duration: 0.5), .scaleY(to: 1, duration: 0.5)])))
+        }
+        if world >= 2 {
             let star = SKSpriteNode(texture: TreeArt.star(healed: 5), size: CGSize(width: 170, height: 170)); star.position = CGPoint(x: 645, y: 588); star.zPosition = 6; addChild(star)
             let b = SKSpriteNode(texture: TreeArt.bandage(), size: CGSize(width: 85, height: 39)); b.position.y = -26; b.zPosition = 1; star.addChild(b)
             star.run(.repeatForever(.sequence([.scale(to: 1.06, duration: 0.9), .scale(to: 1, duration: 0.9)])))
-            let nan = StoryArt.nutmeg(); nan.position = CGPoint(x: 1010, y: 60); nan.xScale = -1; nan.zPosition = 8; addChild(nan)
+            let nan = StoryArt.nutmeg(); nan.position = CGPoint(x: world == 3 ? 1170 : 1010, y: 60); nan.xScale = -1; nan.zPosition = 8; addChild(nan)
         }
         let drift = SKSpriteNode(texture: EnemyArt.oldDrift(mood: 3), size: CGSize(width: 220, height: 174))
-        drift.position = CGPoint(x: 1010, y: 470); drift.zPosition = 6
+        drift.position = CGPoint(x: world == 3 ? 1130 : 1010, y: 470); drift.zPosition = 6
         drift.run(.repeatForever(.sequence([.moveBy(x: 0, y: 12, duration: 1.2), .moveBy(x: 0, y: -12, duration: 1.2)])))
         addChild(drift)
         let gift = SKSpriteNode(texture: PropArt.present(0).texture, size: CGSize(width: 60, height: 62)); gift.position = CGPoint(x: 950, y: 380); gift.zPosition = 7; if world == 1 { addChild(gift) }
@@ -83,7 +88,7 @@ final class EndingScene: GameScene {
         pom.effectsLayer = fx; pom.setScale(1.4); pom.position = CGPoint(x: 330, y: 60); pom.zPosition = 8; addChild(pom)
         pomState.body.onGround = true
         let p = UIArt.panel(CGSize(width: 560, height: 260)); p.position = CGPoint(x: 300, y: 560); p.zPosition = 20; addChild(p)
-        let tx = UIArt.paragraph(world == 2 ? EndingScene.treeText : EndingScene.text, size: 28, width: 480); tx.position = CGPoint(x: 300, y: 565); tx.zPosition = 21; addChild(tx)
+        let tx = UIArt.paragraph(world == 3 ? EndingScene.santaText : (world == 2 ? EndingScene.treeText : EndingScene.text), size: 28, width: 480); tx.position = CGPoint(x: 300, y: 565); tx.zPosition = 21; addChild(tx)
         router.audio?.playMusic("ending")
         for i in 0..<12 {
             let s = SKSpriteNode(texture: PomArt.puff(), size: CGSize(width: 18, height: 18))

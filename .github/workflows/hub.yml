@@ -1,0 +1,46 @@
+# Adds a shared level to hub/index.json when the owner labels its issue "approved".
+# Several approvals at once are fine: each run starts from the newest list and tries again if another got in first.
+name: Community hub
+on:
+  issues:
+    types: [labeled]
+permissions:
+  contents: write
+  issues: write
+jobs:
+  approve:
+    if: github.event.label.name == 'approved' && github.event.sender.login == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Check the level and add it to the hub
+        env:
+          HUB_BODY: ${{ github.event.issue.body }}
+          ISSUE: ${{ github.event.issue.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          MSG="$RUNNER_TEMP/message.md"
+          for try in 1 2 3 4 5 6; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            if ! python3 tools/hub/approve.py --issue "$ISSUE" --index hub/index.json > "$MSG"; then
+              [ -s "$MSG" ] || echo "Sorry, this level couldn't go in the hub right now." > "$MSG"
+              gh issue comment "$ISSUE" --body-file "$MSG"
+              gh issue edit "$ISSUE" --remove-label approved
+              exit 0
+            fi
+            git add hub/index.json
+            git commit -q -m "hub: add the level from issue #$ISSUE"
+            if git push -q origin HEAD:main; then
+              gh issue comment "$ISSUE" --body-file "$MSG"
+              gh issue close "$ISSUE" --reason completed
+              exit 0
+            fi
+            sleep $((try * 5))
+          done
+          echo "Couldn't save the hub list after several tries" >&2
+          exit 1

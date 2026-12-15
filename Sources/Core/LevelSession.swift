@@ -21,6 +21,8 @@ public final class LevelSession: ActorWorld {
     public var unknownActorKinds: [String] = []
     public private(set) var jumpHeld = false
     public var deathTimer: Double?
+    /// Flying levels: the left edge of the screen, which moves on by itself (px).
+    public private(set) var view: Double?
     public var isBoss: Bool { def.data.boss }
     /// Level testing only.
     public var invincible = false { didSet { pom.invincible = invincible } }
@@ -50,6 +52,11 @@ public final class LevelSession: ActorWorld {
         }
         platforms = actors.compactMap { $0 as? Platform }
         ropes = def.data.ropes.compactMap { Rope(spec: $0) }
+        if def.data.plane {
+            // Hoops and the landing count at any height.
+            for a in actors where a.kind == "checkpoint" || a.kind == "goal" { a.box = AABB(x: a.box.x, y: 0, w: a.box.w, h: map.pixelHeight) }
+            takeOff()
+        }
         totalPeppermints = actors.filter { $0.kind == "peppermint" }.count
     }
 
@@ -120,7 +127,14 @@ public final class LevelSession: ActorWorld {
     /// The respawn point only ever moves forward, so walking back for collectibles never loses progress.
     func setRespawn(_ p: Vec2) { if def.data.progress(p) >= def.data.progress(lastCheckpoint) { lastCheckpoint = p } }
 
+    /// Into the plane, with the screen wound back to just behind him.
+    func takeOff() {
+        pom.plane = def.data.scroll; pom.body.vel.x = def.data.scroll
+        view = Plane.viewStart(pom.body.box.center.x)
+    }
+
     public func reachCheckpoint(_ index: Int, at: Vec2) {
+        let at = def.data.plane && def.data.checkpoints.indices.contains(index) ? LevelSession.tileToPx(def.data.checkpoints[index]) : at
         if activeSection == nil || def.data.climb { setRespawn(at) }
         emit(.checkpoint(index))
     }
@@ -158,8 +172,8 @@ public final class LevelSession: ActorWorld {
         }
         if completed { return }
 
-        var lift = 0.0
-        for a in actors where a.alive { lift += a.lift(for: pom.body.box, clock: time) }
+        var lift = 0.0, push = 0.0
+        for a in actors where a.alive { lift += a.lift(for: pom.body.box, clock: time); push += a.push(for: pom.body.box, clock: time) }
         let feet = pom.body.box.minY
         let before = platforms.map { $0.rect(time - dt, ride: $0.rideTime) }
         for p in platforms {
@@ -170,6 +184,11 @@ public final class LevelSession: ActorWorld {
         if let i = pom.platform { Platforms.carry(&pom, from: before[i], to: now[i], map: &map) }
         let prevBottom = pom.body.box.minY
         for e in pom.step(input, dt: dt, map: &map, ropes: &ropes, windLift: lift) { emit(.pom(e)) }
+        Gusts.blow(&pom, push, map: &map)
+        if let v = view, pom.isAlive {
+            let nv = min(v + def.data.scroll * dt, max(0, map.pixelWidth - Tuning.planeView)); view = nv
+            if !Plane.keep(&pom, view: nv, map: &map) { pom.kill(fell: true) }
+        }
         let standing = pom.platform
         var held: Int?
         for (i, p) in platforms.enumerated() {
@@ -220,6 +239,7 @@ public final class LevelSession: ActorWorld {
     func respawn() {
         deathTimer = nil
         pom = Pom(at: lastCheckpoint); pom.invincible = invincible
+        if def.data.plane { takeOff() }
         if let s = activeSection { pom.power = sectionPower ?? def.data.sections[s].power }
         actors.removeAll { runtimeSpawned.contains(ObjectIdentifier($0)) }
         runtimeSpawned.removeAll()

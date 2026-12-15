@@ -32,6 +32,11 @@ final class SceneRouter {
     let updater = Updater()
     /// The level-testing panel only exists on a Mac whose save folder holds a file called "tester".
     var isTester: Bool { FileManager.default.fileExists(atPath: save.dir.appendingPathComponent("tester").path) }
+    lazy var makerShelf = MakerShelf(dir: save.dir)
+    /// The Maker World slot last worked on, so Maker World opens on it.
+    var makerSlot: Int?
+    /// The Admin Panel (the level-testing panel): the tester's own, or Santa's reward for all 66 ornaments.
+    var hasAdminPanel: Bool { isTester || save.data.rewardsUnlocked }
     var testChoice = TestRun()
     /// The updater has just swapped the game: say so on the title screen.
     var justUpdated = false
@@ -53,6 +58,12 @@ final class SceneRouter {
         if let l = options.level { goLevel(l) }
         else if options.scene == "map" { goMap() }
         else if options.scene == "tester" { goTestPanel() }
+        else if options.scene == "credits" { goCredits { [weak self] in self?.goFinale() } }
+        else if options.scene == "santas-list" { goSantasList() }
+        else if options.scene == "maker-map" { goMakerMap() }
+        else if options.scene == "hub" { goHub() }
+        else if options.scene == "maker" { if makerShelf.slots[0] == nil { var l = MakerLevel.blank(); l.name = "Demo"; l.start = [2, 2]; l.goal = [50, 2]; makerShelf.save(l, slot: 0) }; goMaker(slot: 0) }
+        else if options.scene == "ending3" { goEnding(world: 3) }
         else if let id = options.scene, id.hasPrefix("story-") {
             if let way = Story.arrivals[String(id.dropFirst(6))] { show(CutsceneScene(router: self, story: way) { [weak self] in self?.goMap() }) } else { startLevel(String(id.dropFirst(6))) }
         }
@@ -127,7 +138,7 @@ extension SceneRouter {
     /// Plays a level for testing: nothing about it is remembered.
     /// Starting from the beginning shows the level's cutscene first, as in the real game (`intro`: not when restarting).
     func goTestRun(_ run: TestRun, intro: Bool = true) {
-        guard isTester, let def = try? LevelLoader.load(id: run.level, dir: resources) else { goTitle(); return }
+        guard hasAdminPanel, let def = try? LevelLoader.load(id: run.level, dir: resources) else { goTitle(); return }
         let play = { [weak self] in if let self { self.show(LevelScene(router: self, id: run.level, def: def, test: run)) } }
         if intro, run.checkpoint == nil, let story = Story.scenes[run.level] { show(CutsceneScene(router: self, story: story, then: play)) } else { play() }
     }
@@ -140,7 +151,7 @@ extension SceneRouter {
             self.show(CutsceneScene(router: self, story: story) { [weak self] in self?.goTestPanel() })
         })
     }
-    func goTestPanel() { if isTester { show(TestPanelScene(router: self)) } else { goTitle() } }
+    func goTestPanel() { if hasAdminPanel { show(TestPanelScene(router: self)) } else { goTitle() } }
     func goResults(_ r: LevelResult) {
         save.recordClear(level: r.levelId, ornaments: r.ornaments, peppermints: r.peppermints)
         // Finishing a world's last open level moves the map on to the next world.
@@ -151,6 +162,11 @@ extension SceneRouter {
     }
     /// The map; but first, once, the cutscene that leads to a world that has just opened.
     func goMap() {
+        // Santa beaten, but the game was quit before his quest: give it now (after the credits, if they never finished).
+        if let m = manifest, save.finaleOwed(m) {
+            if save.data.creditsSeen { goFinale() } else { goCredits { [weak self] in self?.goFinale() } }
+            return
+        }
         guard let m = manifest, let w = save.arrival(m), let story = Story.arrivals[m.worlds[w].id] else { show(MapScene(router: self)); return }
         show(CutsceneScene(router: self, story: story) { [weak self] in
             guard let self else { return }
@@ -158,5 +174,54 @@ extension SceneRouter {
             self.show(MapScene(router: self))
         })
     }
-    func goEnding(world: Int = 1) { show(EndingScene(router: self, world: world) { [weak self] in self?.goMap() }) }
+    /// After a boss: its ending; after Santa, the credits and then what Santa has to say.
+    func goEnding(world: Int = 1) {
+        show(EndingScene(router: self, world: world) { [weak self] in
+            guard let self else { return }
+            if world == 3 { self.goCredits { [weak self] in self?.goFinale() } } else { self.goMap() }
+        })
+    }
+    func goCredits(then: @escaping () -> Void) { show(CreditsScene(router: self, skippable: save.data.creditsSeen, then: then)) }
+    /// Santa's quest (once), and the rewards straight away if every ornament is already found. Ends on the road north.
+    func goFinale() {
+        guard let m = manifest else { goMap(); return }
+        var steps = save.finale(m)
+        mapWorld = m.worlds.firstIndex { $0.id == "w3" }
+        func next() {
+            guard !steps.isEmpty else { goMap(); return }
+            switch steps.removeFirst() {
+            case .quest:
+                save.data.questGiven = true; save.save()      // given as soon as he starts asking
+                show(CutsceneScene(router: self, story: Story.santaQuest) { next() })
+            case .handOver:
+                save.handOver(m)
+                show(CutsceneScene(router: self, story: Story.handOver) { next() })
+            }
+        }
+        next()
+    }
+    func goSantasList() { show(SantaListScene(router: self)) }
+
+    // ── Maker World ──
+    func goMakerMap() { show(MakerMapScene(router: self)) }
+    func goMaker(slot: Int) { makerSlot = slot; show(MakerScene(router: self, slot: slot)) }
+    func goMakerPlay(_ play: MakerPlay) {
+        guard let def = try? play.level.definition() else { goMakerMap(); return }
+        show(LevelScene(router: self, id: "maker", def: def, maker: play))
+    }
+    /// Back from playing a maker level. Finishing it from the start marks a level from a slot as beaten.
+    func finishMakerPlay(_ play: MakerPlay, finished: Bool) {
+        if let s = play.slot {
+            if finished && play.fromStart, var l = makerShelf.slots[s], l == play.level { l.beaten = true; makerShelf.save(l, slot: s) }
+            goMaker(slot: s)
+        } else if play.fromHub { goHub() } else { goMakerMap() }
+    }
+    func goHub() { show(HubScene(router: self)) }
+    /// Copies the level's code and opens a ready-made GitHub issue for it. Returns what to tell the player.
+    func share(_ level: MakerLevel) -> String {
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(level.shareCode(), forType: .string)
+        let (url, inLink) = HubFeed.shareLink(level)
+        if !options.offscreen { NSWorkspace.shared.open(url) }
+        return inLink ? "Your browser is opening. Press Submit there to send it." : "Code copied. Paste your code into the box."
+    }
 }

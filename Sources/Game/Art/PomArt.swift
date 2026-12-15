@@ -152,6 +152,7 @@ final class PomNode: SKNode {
     let tail1 = PomArt.scarfTail(), tail2 = PomArt.scarfTail()
     let armBack = PomArt.arm(), armFront = PomArt.arm()
     let ball = PomArt.rolledBall(), sled = PomArt.sled(), whip = PomArt.whipArc(), glide = PomArt.glideScarf()
+    let plane = NorthArt.plane(), boots = NorthArt.boots()
     weak var effectsLayer: SKNode?
     var t = 0.0, blinkTimer = 3.0, stepTimer = 0.0, puffTimer = 2.0
     var squash = 1.0
@@ -173,10 +174,11 @@ final class PomNode: SKNode {
         glide.position = CGPoint(x: 0, y: 118)
         sled.position = CGPoint(x: 6, y: -4)
         ball.position = CGPoint(x: 0, y: 28)
-        let order: [SKNode] = [sled, armBack, tail2, tail1, bottom, middle, head, eyes, eyesClosed, nose, scarf, beanie, armFront, whip, glide]
+        plane.position = CGPoint(x: 0, y: 24); boots.position = CGPoint(x: 0, y: -2)
+        let order: [SKNode] = [sled, armBack, tail2, tail1, bottom, boots, middle, head, eyes, eyesClosed, nose, scarf, beanie, armFront, whip, glide, plane]
         for (i, n) in order.enumerated() { n.zPosition = CGFloat(i); facingNode.addChild(n) }
         rig.addChild(ball)
-        eyesClosed.isHidden = true; ball.isHidden = true; sled.isHidden = true; whip.isHidden = true; glide.isHidden = true
+        eyesClosed.isHidden = true; ball.isHidden = true; sled.isHidden = true; whip.isHidden = true; glide.isHidden = true; plane.isHidden = true; boots.isHidden = true
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -242,6 +244,10 @@ final class PomNode: SKNode {
         if !whip.isHidden { whip.xScale = CGFloat(0.6 + (1 - pom.whipTimer / Tuning.whipTime) * 0.5) }
         glide.isHidden = !(pom.power == .gustScarf && pom.gliding)
         if !glide.isHidden { glide.zRotation = CGFloat(sin(t * 6) * 0.06) }
+        plane.isHidden = pom.plane == nil
+        if !plane.isHidden { plane.zRotation = CGFloat(max(-0.25, min(0.25, pom.body.vel.y / 1600))); facingNode.xScale = 1 }
+        boots.isHidden = pom.power != .jingleBoots
+        if pom.stomping { sparkle(at: CGPoint(x: b.center.x, y: b.minY + 4), color: Palette.berry) }
         sled.isHidden = pom.power != .rocketSled
         if !sled.isHidden { sparkle(at: CGPoint(x: b.center.x - pom.facing * 50, y: b.minY + 14), color: Palette.gold) }
         alpha = pom.invuln > 0 ? (Int(t * 16) % 2 == 0 ? 0.35 : 1) : 1

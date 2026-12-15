@@ -5,13 +5,15 @@ Things: o peppermint  g h f n p enemies (gift, hedgehog, fruitcake, nutcracker, 
         O ornament  M marshmallow  c crumbling step  i icicle (hangs from the tile above)  C checkpoint
         |  climbing rope (a column of them)   S!!  swinging lights (S at the top)   K bell   G gate (a column)
         W warning sign   L practice snow cannon (counts as a bell)
+World 3: F frozen block (stomp it)  s seal  a snow hare  t toy soldier  x tape bug  Y toy press  V lever (like a bell)
+        R paper-roll chute (rolls go left)
 Columns are filled solid below the picture wherever its bottom row is solid."""
 import os
 from course import Course, FOES
 
 ALL = set()
 
-TILES = "#=I^B><"
+TILES = "#=I^B><F"
 
 def draw(c, art, enter, exit, bell=0, orn=None, dark=False, extra=None, cap=False):
     """Stamp `art` at the cursor. `enter`/`exit`: picture row (0 = bottom) Pom stands on at the left/right edge.
@@ -44,6 +46,9 @@ def draw(c, art, enter, exit, bell=0, orn=None, dark=False, extra=None, cap=Fals
             elif ch == "c": L.actor("crumble", X, Y)
             elif ch == "i": L.actor("fallingIcicle", X, Y + 1)
             elif ch == "K": L.actor("bell", X, Y, id=bell)
+            elif ch == "V": L.actor("lever", X, Y, id=bell)
+            elif ch == "Y": L.actor("toyPress", X, Y, period=3, phase=round((X * .29) % 1, 2))
+            elif ch == "R": L.actor("paperRolls", X, Y, period=3.5, dir=-1)
             elif ch == "C": L.checkpoint(X, Y); c.last_cp = X
             elif ch in "|S":
                 if ch == "|" and at(r + 1, k) == "|": continue

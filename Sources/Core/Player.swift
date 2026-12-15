@@ -11,6 +11,8 @@ public enum PomState: Equatable {
 public enum PomEvent: Equatable {
     case jumped, doubleJumped, wallJumped, landed, rolled, whipped, bounced, hurt, died, grabbedRope, releasedRope, loaded, fired
     case smashed(Int)
+    /// Landed from a Jingle Boots dive.
+    case stomped
 }
 
 /// Pom the snowman: movement, attacks, damage, ropes.
@@ -26,6 +28,10 @@ public struct Pom {
     public var puffUsed = false
     public var whipTimer: Double = 0
     public var gliding = false
+    /// Diving with the Jingle Boots.
+    public var stomping = false
+    /// Flying the little plane: the speed the screen moves on at. nil on foot.
+    public var plane: Double? = nil
     /// Sticky Mittens: which side he is holding on to (-1 left, 1 right, 0 not at all).
     public private(set) var clinging = 0.0
     /// While positive he is still flying off the wall he sprang from.
@@ -88,6 +94,7 @@ public struct Pom {
 
     public mutating func bounce(holdingJump: Bool) {
         body.vel.y = holdingJump ? Tuning.bounceHoldVel : Tuning.bounceVel
+        if stomping { body.vel.y = max(body.vel.y, Tuning.stompBounceVel); stomping = false }
         puffUsed = false
         jumping = false
         pending.append(.bounced)
@@ -110,6 +117,22 @@ public struct Pom {
         if abs(velocity.x) > 1 { facing = velocity.x > 0 ? 1 : -1 }
         pending.append(.loaded)
         return true
+    }
+
+    /// The little plane: it flies on with the screen; Pom steers up, down, a little ahead or behind.
+    /// Bumping into snow or ice costs a heart.
+    mutating func stepPlane(_ scroll: Double, _ i: InputState, dt: Double, map: inout TileMap) {
+        let up = i.moveY > 0.5 || i.jumpHeld || i.altJumpHeld, down = i.moveY < -0.5 || i.rollHeld || i.altRollHeld
+        let mx = abs(i.moveX) < 0.2 ? 0 : max(-1, min(1, i.moveX))
+        body.vel.x = approach(body.vel.x, scroll + mx * Tuning.planeSteer, 2400 * dt)
+        body.vel.y = approach(body.vel.y, (up == down ? 0 : (up ? 1 : -1)) * Tuning.planeClimb, 3000 * dt)
+        facing = 1
+        let r = Collision.move(&body, dt: dt, map: &map)
+        body.onGround = false
+        if r.hitWall || r.hitCeiling || r.landed {
+            hurt()
+            if r.landed { body.vel.y = 260 } else if r.hitCeiling { body.vel.y = -260 }
+        }
     }
 
     /// Straight-line cannon flight; ends on time, on hitting something, or when Jump is pressed.
@@ -172,6 +195,7 @@ public struct Pom {
         if wallLockTimer > 0 { wallLockTimer -= dt }
         clinging = 0
         if let f = flight, state != .dead { stepFlight(f, rawInput, dt: dt, map: &map, ev: &ev); return ev }
+        if let s = plane, state != .dead { stepPlane(s, rawInput, dt: dt, map: &map); ev += pending; pending = []; return ev }
         let reaching = rawInput.moveY > 0.5            // holding W/Up: stretch out for nearby ropes
         // Up next to a rope grabs it straight from the ground instead of jumping.
         var raw = rawInput
@@ -286,12 +310,19 @@ public struct Pom {
             gliding = true
         }
 
+        // Jingle Boots: Down in the air dives straight down, smashing frozen blocks.
+        if power != .jingleBoots || body.onGround || isRolling { stomping = false }
+        else if !stomping && input.moveY < -0.5 && clinging == 0 { stomping = true; jumping = false }
+        if stomping { body.vel.y = -Tuning.stompVel; gliding = false }
+
         let drift = body.onGround ? (body.groundTile?.drift ?? 0) : 0      // conveyor belts
         body.vel.x += drift
-        let r = Collision.move(&body, dt: dt, map: &map, dropThrough: dropThrough, smash: sled)
+        let diving = stomping
+        let r = Collision.move(&body, dt: dt, map: &map, dropThrough: dropThrough, smash: sled, stomp: diving)
         if !r.hitWall { body.vel.x -= drift }
         for _ in r.smashed { ev.append(.smashed(1)) }
         if r.landed && !wasGround { ev.append(.landed) }
+        if r.landed && diving { stomping = false; ev.append(.stomped) }
         if r.touchedSpikes { hurt() }
     }
 

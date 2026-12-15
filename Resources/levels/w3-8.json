@@ -1,0 +1,41 @@
+{
+  "id": "w3-8",
+  "name": "Santa",
+  "theme": "santa",
+  "music": "santa",
+  "snow": 1.2,
+  "start": [3, 1],
+  "goal": [17, 1],
+  "checkpoints": [
+
+  ],
+  "actors": [
+    {"type": "gloomSanta", "at": [16, 1]},
+    {"type": "goldenOrnament", "at": [2.5, 5.5], "props": {"index": 0}},
+    {"type": "goldenOrnament", "at": [7.5, 8.5], "props": {"index": 1}},
+    {"type": "goldenOrnament", "at": [11.5, 3.5], "props": {"index": 2}},
+    {"type": "peppermint", "at": [1.0, 4.5]},
+    {"type": "peppermint", "at": [2.0, 4.5]},
+    {"type": "peppermint", "at": [3.0, 4.5]},
+    {"type": "peppermint", "at": [4.0, 4.5]},
+    {"type": "peppermint", "at": [6.0, 7.5]},
+    {"type": "peppermint", "at": [7.0, 7.5]},
+    {"type": "peppermint", "at": [8.0, 7.5]},
+    {"type": "peppermint", "at": [9.0, 7.5]},
+    {"type": "peppermint", "at": [5.0, 1.5]},
+    {"type": "peppermint", "at": [6.0, 1.5]},
+    {"type": "peppermint", "at": [7.0, 1.5]},
+    {"type": "peppermint", "at": [8.0, 1.5]},
+    {"type": "peppermint", "at": [9.0, 1.5]},
+    {"type": "peppermint", "at": [10.0, 1.5]},
+    {"type": "peppermint", "at": [11.0, 1.5]}
+  ],
+  "ropes": [
+
+  ],
+  "sections": [
+
+  ],
+  "boss": true,
+  "dark": []
+}

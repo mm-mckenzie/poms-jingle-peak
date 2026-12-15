@@ -171,6 +171,21 @@ struct TilePainter {
             } else {
                 outlineEdges(ctx, rect, c, r, solidAt, color: o)
             }
+        case .frozen:                               // packed blue ice with a snowflake: stomp it
+            if pass == 0 {
+                ctx.setFillColor(Palette.iceDeep.withAlphaComponent(0.9).cgColor); ctx.fill(rect)
+                ctx.setFillColor(Palette.ice.cgColor); ctx.fill(rect.insetBy(dx: 6, dy: 6))
+                let m = CGPoint(x: rect.midX, y: rect.midY)
+                for i in 0..<3 {
+                    let a = CGFloat(i) * .pi / 3
+                    ctx.line(CGPoint(x: m.x - cos(a) * 17, y: m.y - sin(a) * 17), CGPoint(x: m.x + cos(a) * 17, y: m.y + sin(a) * 17), color: .white, width: 4)
+                }
+                ctx.setFillColor(SKColor.white.withAlphaComponent(0.6).cgColor)
+                ctx.fill(CGRect(x: rect.minX + 9, y: rect.maxY - 15, width: 14, height: 5))
+            } else {
+                ctx.roundRect(rect.insetBy(dx: 2, dy: 2), 6, fill: .clear, stroke: Palette.outline, width: 4)
+                if !solidAt(c, r + 1) { snowCap(ctx, rect, c, r) }
+            }
         case .oneWay:
             if pass == 1 {
                 let bar = CGRect(x: rect.minX - 1, y: rect.maxY - 20, width: t + 2, height: 18)

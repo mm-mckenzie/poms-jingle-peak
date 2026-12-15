@@ -42,6 +42,15 @@ enum Songs {
         "frost":    Spec(key: 64, chords: [(0, true), (10, false), (8, false), (10, false), (0, true), (3, false), (5, true), (7, false)], bpm: 132, seed: 233, sleigh: true, drums: true, density: 1),
         "crown":    Spec(key: 67, chords: [(0, false), (9, true), (5, false), (2, true), (4, true), (9, true), (5, false), (7, false)], bpm: 150, seed: 239, sleigh: true, drums: true, density: 2),
         "crooked":  Spec(key: 61, chords: [(0, true), (1, false), (8, false), (7, false), (0, true), (5, true), (1, false), (7, false)], bpm: 144, seed: 241, sleigh: false, drums: true, density: 2),
+        // World 3, the road north
+        "frozenSea": Spec(key: 62, chords: [(0, false), (7, false), (5, false), (7, false), (9, true), (5, false), (2, true), (7, false)], bpm: 112, seed: 307, sleigh: true, drums: false, density: 1),
+        "tundra":    Spec(key: 57, chords: [(0, true), (7, true), (8, false), (10, false), (0, true), (5, true), (3, false), (7, false)], bpm: 134, seed: 311, sleigh: false, drums: true, density: 2),
+        "aurora":    Spec(key: 66, chords: [(0, false), (4, true), (9, true), (5, false), (0, false), (2, true), (7, false), (5, false)], bpm: 104, seed: 313, sleigh: true, drums: false, density: 0),
+        "flight":    Spec(key: 65, chords: [(0, false), (7, false), (9, true), (5, false), (0, false), (7, false), (5, false), (7, false)], bpm: 156, seed: 317, sleigh: true, drums: true, density: 2),
+        "gates":     Spec(key: 60, chords: [(0, true), (8, false), (3, false), (7, false), (0, true), (10, false), (8, false), (7, false)], bpm: 128, seed: 331, sleigh: false, drums: true, density: 2),
+        "wrapping":  Spec(key: 67, chords: [(0, false), (9, true), (2, true), (7, false), (0, false), (5, false), (2, true), (7, false)], bpm: 136, seed: 337, sleigh: true, drums: true, density: 2),
+        "hangar":    Spec(key: 63, chords: [(0, false), (5, false), (8, false), (10, false), (0, false), (3, true), (5, false), (10, false)], bpm: 144, seed: 347, sleigh: true, drums: true, density: 2),
+        "santa":     Spec(key: 59, chords: [(0, true), (5, true), (10, false), (3, false), (8, false), (1, false), (7, false), (7, false)], bpm: 154, seed: 349, sleigh: true, drums: true, density: 2),
         "ending":  Spec(key: 60, chords: [(0, false), (5, false), (7, false), (0, false), (9, true), (5, false), (7, false), (0, false)], bpm: 100, seed: 79, sleigh: true, drums: false, density: 1),
     ]
 

@@ -136,7 +136,7 @@ func runTutorialTests() {
             var used = Set(d.actors.map(\.type)).union(d.ropes.map(\.kind)).union(d.sections.map(\.power.rawValue))
             for c in 0..<def.map.width { for row in 0..<def.map.height { used.insert(String(def.map.tile(c, row).rawValue)) } }
             if !d.dark.isEmpty || !d.darkRows.isEmpty { used.insert("dark") }
-            used.remove("oldDrift"); used.remove("crookedStar")   // the fight itself stays a surprise
+            used.remove("oldDrift"); used.remove("crookedStar"); used.remove("gloomSanta")   // the fight itself stays a surprise
             expect(used.isSubset(of: taught), "\(l.id) uses things nobody has taught: \(used.subtracting(taught).sorted())")
         } }
     }

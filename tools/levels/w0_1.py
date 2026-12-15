@@ -1,9 +1,10 @@
-"""Tutorial 1 — First Steps: moving, jumping, pits, checkpoints, candy-cane platforms, ornaments, pausing, chimneys."""
+"""Tutorial 1 — First Steps: everything Pom needs everywhere: moving, jumping, pits and lanterns, candy canes,
+ornaments, rolling, stomping, hearts, the whip, cocoa, pausing and chimneys."""
 from lvl import Level
 from course import Course, run, teach
 from rooms import R
 
-L = Level("w0-1", "First Steps", 1500, 30, "village", "village", 0.5, start=[3, 4])
+L = Level("w0-1", "First Steps", 2400, 30, "village", "village", 0.5, start=[3, 4])
 
 HOP = """
 ......o............o.o............
@@ -77,52 +78,69 @@ HIDDEN = """
 #########..O..........o...o...o...o............
 ################################################
 """
+TUNNELS = """
+..........##########......########..........
+..........##########......########..........
+..........##########......########..........
+...o..o................o.............o..o...
+############################################
+"""
+LEAPS = """
+.........o.o..............o.o.o..............
+........o...o............o.....o.............
+.....W...............W.......................
+#########...#############.....###############
+"""
+STOMP = """
+..........................o...........
+........................=====.........
+......................................
+................=====.................
+......................................
+......#....g......g....#..............
+######################################
+"""
+WHIPS = """
+.........................................
+...............b..............b..........
+.........................................
+.........................................
+......#..................#...............
+#########################################
+"""
 c = Course(L, 0, 4)
 c.g(8)
 c.play([
     teach("Moving", "Go right with {move}",
-          "Welcome to Snowman School, Pom! Tomorrow is Christmas Eve, so today you learn everything.",
-          "P: Everything? In one day?",
+          "Welcome to Snowman School, Pom! Tomorrow is Christmas Eve, so today you learn the basics.",
+          "P: All of them? In one day?",
           "One small thing at a time, dear. First, getting about. Slide left and right with {move}.",
           "The way on is nearly always to the right. Off you go!"),
-    run(14, mints=False),
+    run(12, mints=False),
     teach("Peppermints", "Walk through the peppermints to collect them",
           "See those striped sweets? Peppermints! Just walk into them and they're yours.",
-          "The number at the top left is how many you have. See how many you can find in every level.",
+          "The number at the top left is how many you have.",
           "And when the way on is hard to spot, look for a round sign with a gold arrow. It always points the right way."),
-    run(16),
-    teach("Jumping", "{jump} jumps",
-          "Something in the way? Press {jump} to jump.",
-          "You can steer while you're in the air, too. Hop over these blocks."),
-    R(HOP, 1, 1),
-    teach("Small and big jumps", "Tap {jump} for a hop. Hold it for a high jump",
-          "These walls are taller. A quick tap of {jump} is only a little hop.",
-          "Press it and HOLD it, and you'll go as high as you can. Three blocks, if I'm counting right."),
-    R(TALL, 1, 1),
+    run(10),
+    teach("Jumping", "Tap {jump} for a hop. Hold it for a high jump",
+          "Something in the way? Press {jump} to jump. You can steer in the air, too.",
+          "A quick tap is a little hop. Press and HOLD it, and you'll go as high as you can."),
+    R(HOP, 1, 1), R(TALL, 1, 1),
     teach("Pits and checkpoints", "Run, then jump near the edge of the pit",
-          "Careful here! A candy-cane sign with a warning on it means there's a pit ahead.",
-          "Take a run-up and jump near the edge.",
+          "A candy-cane sign with a warning on it means there's a pit ahead. Take a run-up and jump near the edge.",
           "P: And if I fall in?",
           "Then you start again from the last lantern you passed. Those are checkpoints, and they light up when you reach them."),
     R(PITS, 1, 1),
-    teach("Candy-cane platforms", "Jump up through the striped platforms",
-          "Striped candy-cane platforms are special. You can jump up through them from below,",
-          "and you'll land safely on top. Climb up to that rooftop!"),
-    R(CANES, 1, 8),
-    teach("Dropping down", "On a striped platform: hold {down} and press Jump",
-          "Now you're up here, and the wall is in the way. The only way on is down.",
-          "Stand on the striped platform, hold {down}, and press {jump}. You'll drop straight through it."),
-    R(DROP, 8, 1),
-    teach("Golden Ornaments", "Find the Golden Ornament up on the platforms",
+    teach("Candy-cane platforms", "Jump up through stripes. Hold {down} and Jump to drop",
+          "You can jump up through striped candy-cane platforms from below, and land safely on top.",
+          "To get down again, stand on one, hold {down} and press {jump}. You'll drop straight through.",
+          "Up to the rooftop first, then down the other side!"),
+    R(CANES, 1, 8), R(DROP, 8, 1),
+    teach("Golden Ornaments", "Look up, down and back for Golden Ornaments",
           "Every level hides three Golden Ornaments. The spaces at the top right show which ones you've found.",
           "You don't need them to finish, but they're good fun to hunt for.",
-          "Look up, look down, and look back the way you came. The first one here is easy."),
-    R(GOLD, 1, 1, orn=0),
-    teach("Looking around", "One ornament is below, and one is above",
-          "The other two are better hidden. I'll give you a clue.",
-          "One is down low, behind where you'd land. The other is high above the rooftops.",
-          "P: Nobody hides things like you do, Nan."),
-    R("""
+          "The first one here is easy. Of the others, one is down low and one is high above the rooftops."),
+    R(GOLD, 1, 1, orn=0), R("""
 .......o.o.......
 .................
 ...........######
@@ -132,14 +150,28 @@ c.play([
 ......##########
 ################
 """, 1, 6), R(HIDDEN, 7, 1, orn=(1, 2)),
-    teach("Taking a break", "{pause} pauses the game",
-          "Need a breather? {pause} pauses the game whenever you like.",
-          "The pause menu has a list of all the controls, in case you forget one.",
-          "If you ever get stuck somewhere, choose Back to Checkpoint there. It costs you nothing."),
-    run(12),
+    teach("Rolling", "Press {roll} to roll. Roll, then {jump} for a long leap",
+          "A snowman who can walk can also ROLL. Press {roll} on the ground and you shoot forward, small and fast.",
+          "These tunnels are too low to walk through, so roll right under.",
+          "And if you press {jump} in the middle of a roll, you keep the speed and make a very long leap."),
+    R(TUNNELS, 1, 1, cap=True), R(LEAPS, 1, 1),
+    teach("Hearts and stomping", "Jump on a Grumpy Gift to squash it",
+          "Not everybody on the mountain is friendly. Bump into them and you lose a heart.",
+          "Your three hearts are at the top left. Lose them all and it's back to the last lantern.",
+          "Grumpy Gifts are easy, though. Land right on top of them!",
+          "Keep holding {jump} as you land, and you'll bounce off even higher."),
+    R(STOMP, 1, 1),
+    teach("The whip and cocoa", "{whip} cracks the candy-cane whip",
+          "Here, take this candy cane. Press {whip} to crack it like a whip, from a safe distance.",
+          "Try it on the Jingle Bats. Listen for the jingle: it means one is about to swoop!",
+          "Lost a heart? A mug of hot cocoa gives you one back."),
+    R(WHIPS, 1, 1),
+    run(12, cocoa=True),
     teach("The chimney", "Reach the chimney to finish the level",
-          "And there it is: the chimney! Every level ends at one.",
-          "Reach it, and the presents are delivered. Well done, Pom. That's your first lesson finished!"),
+          "{pause} pauses the game whenever you like. If you're ever stuck, choose Back to Checkpoint there.",
+          "And there it is: the chimney! Every level ends at one. Reach it, and the presents are delivered.",
+          "P: That's everything?",
+          "Everything you need everywhere. Each world has a little class of its own for the rest. Well done, Pom!"),
 ])
 c.finish(18)
 L.save()

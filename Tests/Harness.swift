@@ -6,7 +6,7 @@ nonisolated(unsafe) var _currentFailed = false
 nonisolated(unsafe) var _filter: String? = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : nil
 
 func test(_ name: String, _ body: () throws -> Void) {
-    if let f = _filter, !name.contains(f) { return }
+    if let f = _filter, !f.split(separator: "|").contains(where: { name.contains($0) }) { return }
     _currentFailed = false
     do { try body() } catch {
         print("  error thrown: \(error)")

@@ -1,0 +1,25 @@
+name: Share a level
+description: Send a level you made in Maker World to the community hub.
+title: "Level: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing a level! The game filled in your level code below.
+        A person reads every level before it goes in the hub, so it may take a few days.
+        Please don't write your real name, where you live, or anything else about yourself.
+  - type: input
+    id: maker
+    attributes:
+      label: Nickname
+      description: The name shown beside your level in the hub. Letters and numbers, 24 at most. Not your real name.
+      placeholder: snowy_jumper
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Level code
+      description: Starts with PJP1:. If this box is empty, paste the code the game copied for you.
+    validations:
+      required: true

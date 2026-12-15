@@ -31,6 +31,7 @@ public enum Reachability {
         var map = def.map
         let data = def.data
         for a in data.actors where a.type == "crumble" && a.at.count >= 2 { map.set(Int(a.at[0]), Int(a.at[1]), .oneWay) }
+        LevelData.frozenAsPlatforms(&map, data)
         var flights: [(Int, Int)] = []
         for a in data.actors where a.at.count >= 2 {
             switch ActorRegistry.make(kind: a.type, at: a.at, props: a.props) {
@@ -61,7 +62,7 @@ public enum Reachability {
             switch powers[min(powers.count - 1, max(0, data.climb ? r : c))] {
             case .gustScarf: return Ctx(maxUp: 6, bonus: 9, sled: false, scarf: true)
             case .rocketSled: return Ctx(maxUp: 3, bonus: 3, sled: true, scarf: false)
-            case .stickyMittens, nil: return Ctx(maxUp: 3, bonus: 1, sled: false, scarf: false)
+            case .stickyMittens, .jingleBoots, nil: return Ctx(maxUp: 3, bonus: 1, sled: false, scarf: false)
             }
         }
         /// No need to look further down than this for places to land.
@@ -209,6 +210,7 @@ public enum Reachability {
         }
         func itemReachable(_ at: [Double]) -> Bool {
             let c = Int(at[0]), r = Int(at.count > 1 ? at[1] : 0)
+            if data.plane { return !map.tile(c, r).isSolid }
             for (gc, gr) in grounds {
                 let up = ctx(gc, gr).maxUp + 1
                 if abs(c - gc) <= 3 && r - gr <= up && r - gr >= -1 { return true }

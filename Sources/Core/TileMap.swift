@@ -2,7 +2,9 @@ import Foundation
 
 public enum Tile: Character {
     case empty = ".", solid = "#", oneWay = "=", ice = "I", breakable = "B", spikes = "^", beltRight = ">", beltLeft = "<"
-    public var isSolid: Bool { self == .solid || self == .ice || self == .breakable || isBelt }
+    /// Frozen block: solid until a Jingle Boots stomp smashes it.
+    case frozen = "F"
+    public var isSolid: Bool { self == .solid || self == .ice || self == .breakable || self == .frozen || isBelt }
     public var isBelt: Bool { self == .beltRight || self == .beltLeft }
     /// How fast the surface carries whoever stands on it (px/s).
     public var drift: Double { self == .beltRight ? Tuning.beltSpeed : (self == .beltLeft ? -Tuning.beltSpeed : 0) }

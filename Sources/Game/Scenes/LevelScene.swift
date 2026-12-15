@@ -4,6 +4,8 @@ import SpriteKit
 final class LevelScene: GameScene {
     let levelId: String
     let test: TestRun?
+    /// A maker level: never counts toward anything, and goes back to the maker afterwards.
+    let maker: MakerPlay?
     let session: LevelSession
     let theme: Theme
     let world = SKNode()
@@ -36,8 +38,8 @@ final class LevelScene: GameScene {
     var lessonPanel: LessonPanel?
     var nans: [SKNode] = []
 
-    init(router: SceneRouter, id: String, def: LevelDefinition, test: TestRun? = nil) {
-        levelId = id; self.test = test
+    init(router: SceneRouter, id: String, def: LevelDefinition, test: TestRun? = nil, maker: MakerPlay? = nil) {
+        levelId = id; self.test = test; self.maker = maker
         session = LevelSession(def: def)
         lessons = LessonPlan(def.data.lessons, climb: def.data.climb)
         theme = Theme.named(def.data.theme)
@@ -66,6 +68,7 @@ final class LevelScene: GameScene {
 
         tileLayer = TileLayer(map: session.map, theme: theme)
         world.addChild(tileLayer)
+        world.addChild(seaUnderFloes())
         let d = session.def.data
         var busy = d.actors.map(\.at) + d.checkpoints + [d.goal, d.start]
         for l in lessons.lessons { for c in 0...Int(Lesson.nanAhead) + 1 { busy.append([l.at[0] + Double(c), l.at[1]]) } }
@@ -238,6 +241,8 @@ final class LevelScene: GameScene {
         let bounds = CGSize(width: session.map.pixelWidth, height: session.map.pixelHeight)
         cam.position = camCtl.update(target: session.pom.body.box.center, facing: session.pom.facing,
                                      sled: session.pom.power == .rocketSled, climb: climb, bounds: bounds, dt: dt)
+        // In the plane the screen moves by itself: show exactly the part Pom has to stay inside.
+        if let v = session.view { cam.position.x = CGFloat(v + Tuning.planeView / 2) }
         if shake > 0 {
             shake = max(0, shake - dt)
             cam.position.x += CGFloat(sin(t * 70) * 14 * shake / 0.35); cam.position.y += CGFloat(cos(t * 57) * 10 * shake / 0.35)
@@ -259,6 +264,19 @@ final class LevelScene: GameScene {
     }
 
     /// Cables behind gondolas and dotted trails for stars and trains, so their routes can be read ahead of time.
+    /// Open water round the ice floes, so the gaps read as sea rather than sky.
+    private func seaUnderFloes() -> SKNode {
+        let sea = SKNode(); sea.zPosition = -2
+        for f in session.actors.compactMap({ $0 as? IceFloe }) {
+            let top = CGFloat(f.home.minY) - 14, x0 = CGFloat(f.home.minX) - 4 * 64, w = CGFloat(f.home.w) + 8 * 64
+            let water = SKSpriteNode(color: SKColor(hex: 0x1C4E7A), size: CGSize(width: w, height: top + 64)); water.anchorPoint = CGPoint(x: 0, y: 1)
+            water.position = CGPoint(x: x0, y: top); sea.addChild(water)
+            let foam = SKSpriteNode(color: SKColor(hex: 0x8FC7E2), size: CGSize(width: w, height: 8)); foam.anchorPoint = CGPoint(x: 0, y: 1)
+            foam.position = CGPoint(x: x0, y: top); sea.addChild(foam)
+        }
+        return sea
+    }
+
     func drawTracks() {
         trackNode.zPosition = 1; world.addChild(trackNode)
         for p in session.platforms where !(p is Twinkle) && !(p is Bauble) {
@@ -329,6 +347,7 @@ final class LevelScene: GameScene {
 
     func finish() {
         if let test { router.finishTestRun(test, boss: session.isBoss); return }      // testing never counts as progress
+        if let maker { router.finishMakerPlay(maker, finished: true); return }
         let result = LevelResult(levelId: levelId, name: session.def.data.name, peppermints: session.peppermints,
                                  totalPeppermints: session.totalPeppermints, ornaments: session.ornaments, time: session.time,
                                  boss: session.isBoss)
