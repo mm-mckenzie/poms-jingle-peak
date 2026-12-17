@@ -26,15 +26,28 @@ export class Backdrop extends Node {
         sky.position = P(-Backdrop.w / 2, -Backdrop.h / 2)
         sky.zPosition = -100
         this.addChild(sky)
+        // Past the Mac's 16:9 picture (a browser window of any shape): the sky carries on, mirrored at its sides so
+        // its colours and ribbons join up, plain above and below.
+        for (const side of [-1, 1]) {
+            const m = new SpriteNode({ texture: sky.texture, size: S(Backdrop.w, Backdrop.h), anchor: P(0, 0) })
+            m.xScale = -1; m.position = P(side < 0 ? -Backdrop.w / 2 : Backdrop.w * 1.5, -Backdrop.h / 2); m.zPosition = -100
+            this.addChild(m)
+        }
+        for (const [color, y] of [[theme.skyTop, Backdrop.h / 2], [theme.skyBottom, -Backdrop.h / 2 - Backdrop.h * 2]]) {
+            const band = sprite({ color, size: S(Backdrop.w * 3, Backdrop.h * 2) }); band.anchorPoint = P(0, 0)
+            band.position = P(-Backdrop.w * 1.5, y); band.zPosition = -100
+            this.addChild(band)
+        }
         for (let i = 0; i < 3; i++) {
             const layer = new Node(); layer.zPosition = -90 + i * 10
             const tex = tc.texture(`bg.${theme.id}.${i}`, { size: S(Backdrop.w, Backdrop.h) }, (c) => {
                 if (TreeArt.themes.includes(theme.id)) TreeArt.layer(c, theme, i); else Backdrop.drawLayer(c, theme, i)
             })
-            for (let k = 0; k < 2; k++) {
+            // Two copies cover the Mac's picture as it scrolls; the extra ones cover a wider (or taller) browser window.
+            for (let k = -1; k < 3; k++) for (const col of this.upward ? [-1, 0, 1] : [0]) {
                 const s = sprite(tex, { size: S(Backdrop.w, Backdrop.h) })
                 s.anchorPoint = P(0, 0)
-                s.position = this.upward ? P(0, k * Backdrop.h) : P(k * Backdrop.w, 0)
+                s.position = this.upward ? P(col * Backdrop.w, k * Backdrop.h) : P(k * Backdrop.w, 0)
                 layer.addChild(s)
             }
             if (this.upward) layer.alpha = [1, 1, 0.55][i]      // boughs behind must never pass for boughs to stand on

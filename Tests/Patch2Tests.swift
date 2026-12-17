@@ -1,6 +1,6 @@
 import Foundation
 
-// 1.1 Patch 2: moving platforms, conveyors, cannons, bells and gates, rising slush, penguins, and the updater.
+// 1.1.2: moving platforms, conveyors, cannons, bells and gates, rising slush, penguins, and the updater.
 func runPatch2Tests() {
     ActorRegistry.registerDefaults()
     let T = Tuning.tile

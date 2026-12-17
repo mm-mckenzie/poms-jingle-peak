@@ -17,6 +17,7 @@ import { LevelSession } from '../js/core/LevelSession.js';
 import { Tuning } from '../js/core/Tuning.js';
 import { PressCarry } from '../js/game/scenes/PressCarry.js';
 import { devOptions } from '../js/game/platform/devOptions.js';
+import { TileQuality, TileLayer } from '../js/game/art/TileArt.js';
 import { specs as songSpecs, build as buildSong } from '../js/game/audio/Songs.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -146,7 +147,7 @@ test('lessons fill in the keys and start in order', async () => {
 test('menu rows', () => { const m = new MenuLayout(4, 60, 200); eq(m.row(0, 0), 0); eq(m.row(0, -90), 2); eq(m.row(0, -30), 1); eq(m.row(250, 0), null); eq(m.row(0, -250), null); });
 test('versions and the What\'s New card', () => {
   ok(Version.parse('v1.2.10').lt(Version.parse('1.3'))); ok(Version.parse('1.3').eq(Version.parse('1.3.0'))); eq(Version.parse('1.x'), null);
-  ok(WhatsNew.shouldGreet('1.2.2')); ok(!WhatsNew.shouldGreet('')); ok(!WhatsNew.shouldGreet('1.3.0'));
+  ok(WhatsNew.shouldGreet('1.2.2')); ok(!WhatsNew.shouldGreet('')); ok(!WhatsNew.shouldGreet(WhatsNew.version));
 });
 test('on a 144 Hz screen a jump pressed on a refresh with no game step still happens', async () => {
   const def = await LevelLoader.load('w0-1', async p => res(p));
@@ -178,6 +179,14 @@ test('a touch button tapped between two frames still counts', async () => {
   m.tapTouch('jump');                 // finger down and up again before the next frame
   const a = m.poll(); eq(a.jumpPressed, true);
   const b = m.poll(); eq(b.jumpHeld, false);
+});
+test('ground tiles are drawn on whole pixels at any screen size (no lines between tiles)', () => {
+  for (let s = 0.5; s <= 3; s += 0.0137) {
+    const q = TileQuality.fit(s);
+    ok(q >= 1 && q <= 2, `scale ${q}`);
+    ok(Number.isInteger(Tuning.tile * q) && Number.isInteger(TileLayer.margin * q), `screen ${s.toFixed(3)} → tiles at ${q}`);
+    ok(Math.abs(q - Math.max(1, Math.min(2, s))) <= 1 / 16 + 1e-9, `close to the screen: ${s} → ${q}`);
+  }
 });
 test('every actor kind used in a level exists', async () => {
   const kinds = ActorRegistry.registeredKinds;

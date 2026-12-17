@@ -357,7 +357,7 @@ export class EnemyArt {
         }))
     }
 
-    // ── 1.1 Patch 2 ──
+    // ── 1.1.2 ──
     static gondola(w) {
         return tc.texture(`pk.gondola${Math.trunc(w)}`, { size: S(w + 12, 120) }, ((c) => {
             let W = w + 12

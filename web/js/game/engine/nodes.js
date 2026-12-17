@@ -268,6 +268,12 @@ export class EmitterNode extends Node {
   }
 }
 
+/** How far the screen shows past the Mac's 1280×720 picture, in scene points: `x` on the left and on the right, `top`
+ *  above it. The browser fills any window shape: on a wide screen the 16:9 picture sits in the middle, on a tall one
+ *  at the bottom (the ground stays at the bottom of the screen), and the rest shows more of the scene instead of
+ *  black bars. Set by GameView on every resize. */
+export const ViewExtent = { x: 0, top: 0 };
+
 // ── scenes and drawing ──
 export class Scene extends Node {
   constructor(width = 1280, height = 720) { super(); this.size = { width, height }; this.backgroundColor = Color.white(0.15); this.camera = null; }

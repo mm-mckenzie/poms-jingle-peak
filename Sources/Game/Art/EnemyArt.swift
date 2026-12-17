@@ -345,7 +345,7 @@ enum EnemyArt {
         }
     }
 
-    // ── 1.1 Patch 2 ──
+    // ── 1.1.2 ──
     static func gondola(_ w: CGFloat) -> SKTexture {
         tc.texture("pk.gondola\(Int(w))", size: CGSize(width: w + 12, height: 120)) { c in
             let W = w + 12

@@ -3,7 +3,7 @@ import { Color } from '../engine/color.js';
 import { CG, CGPath } from '../engine/cg.js';
 import { makeCanvas, Texture } from '../engine/texture.js';
 import { P, R } from '../engine/geom.js';
-import { Node, SpriteNode } from '../engine/nodes.js';
+import { Node, SpriteNode, ViewExtent } from '../engine/nodes.js';
 import { Palette, hex, hash2 } from './Palette.js';
 import { TreeArt } from './TreeArt.js';
 import { Tile, isSolid } from '../../core/TileMap.js';
@@ -11,7 +11,12 @@ import { Tuning } from '../../core/Tuning.js';
 const { sin, cos, min, max, floor } = Math;
 
 /// How sharp the drawn tiles are (pixels per point). Set from the screen's own sharpness, at most 2× as on the Mac.
-export const TileQuality = { scale: 2 };
+export const TileQuality = {
+    scale: 2,
+    /// The sharpness to draw tiles at for a screen scale: a multiple of 1/8, so every tile edge (64 points) and chunk
+    /// margin (24 points) lands on a whole pixel. Edges between pixels left faint lines between neighbouring tiles.
+    fit(screenScale) { return Math.max(1, Math.min(2, Math.round(screenScale * 8) / 8)) },
+};
 
 /// Renders the tile map in 16×16-tile chunks. Only chunks near the camera exist: the ones coming up are drawn a few a
 /// frame ahead of time and the ones left behind are dropped, so long levels stay light.
@@ -35,8 +40,9 @@ export class TileLayer extends Node {
         // Climbing levels are tall: only the rows around the camera matter.
         const rowRange = ahead => { const lo = min(rows - 1, max(0, floor((camera.y - ahead) / s))), hi = min(rows - 1, floor((camera.y + ahead) / s)); return [lo, max(lo, hi)] }
         const inR = (v, [a, b]) => v >= a && v <= b
-        const visible = range(720), near = range(1700), keep = range(2600)
-        const visibleRows = rowRange(440), nearRows = rowRange(1200), keepRows = rowRange(2000)
+        const ex = ViewExtent.x, ey = ViewExtent.top      // a wider or taller screen shows more of the level
+        const visible = range(720 + ex), near = range(1700 + ex), keep = range(2600 + ex)
+        const visibleRows = rowRange(440 + ey), nearRows = rowRange(1200 + ey), keepRows = rowRange(2000 + ey)
         this.queue = []
         for (let cx = near[0]; cx <= near[1]; cx++) for (let cy = nearRows[0]; cy <= nearRows[1]; cy++) {
             const k = this.key(cx, cy)

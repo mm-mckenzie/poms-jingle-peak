@@ -3,7 +3,7 @@ import { PressCarry } from './PressCarry.js';
 import { Color } from '../engine/color.js';
 import { CGPath } from '../engine/cg.js';
 import { P, S, rnd } from '../engine/geom.js';
-import { Node, ShapeNode, CameraNode, sprite } from '../engine/nodes.js';
+import { Node, ShapeNode, CameraNode, sprite, ViewExtent } from '../engine/nodes.js';
 import { A } from '../engine/actions.js';
 import { Palette, hex } from '../art/Palette.js';
 import { Theme } from '../art/Theme.js';
@@ -242,8 +242,8 @@ export class LevelScene extends GameScene {
       let n = this.actorNodes.get(a);
       if (!n) { n = ActorViews.make(a, climb); this.world.addChild(n); this.actorNodes.set(a, n); }
       // Nothing to animate (or draw) well outside the view.
-      const far = a.kind !== 'avalanche' && !(a instanceof Slush) && (a.box.maxX < camX - 1100 || a.box.minX > camX + 1100
-        || climb && (a.box.maxY < camY - 800 || a.box.minY > camY + 800));
+      const far = a.kind !== 'avalanche' && !(a instanceof Slush) && (a.box.maxX < camX - 1100 - ViewExtent.x || a.box.minX > camX + 1100 + ViewExtent.x
+        || climb && (a.box.maxY < camY - 800 || a.box.minY > camY + 800 + ViewExtent.top));
       n.isPaused = far;
       if (far) { n.isHidden = true; continue; }
       n.isHidden = false;
@@ -251,7 +251,7 @@ export class LevelScene extends GameScene {
       if (a instanceof PowerupGift) n.alpha = session.pom.power === a.power ? 0.25 : 1;   // already yours
     }
     session.ropes.forEach((r, i) => {
-      const far = abs(r.anchor.x - camX) > 1300 || climb && abs(r.anchor.y - camY) > 1300;
+      const far = abs(r.anchor.x - camX) > 1300 + ViewExtent.x || climb && abs(r.anchor.y - camY) > 1300 + ViewExtent.top;
       this.ropeNodes[i].isHidden = far;
       if (!far) this.ropeNodes[i].sync(r, t);
     });

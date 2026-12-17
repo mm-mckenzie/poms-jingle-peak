@@ -187,7 +187,7 @@ export class Gloomling extends Actor {
   }
 }
 
-// --- Patch 2 ---
+// --- 1.1.2 ---
 
 /** Party-popper cannon: Pom hops in and is fired in a straight line. */
 export class Popper extends Actor {

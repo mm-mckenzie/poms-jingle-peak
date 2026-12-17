@@ -3,7 +3,7 @@ import { Color } from '../engine/color.js';
 import { CGPath, CGGradient } from '../engine/cg.js';
 import { tc } from '../engine/texture.js';
 import { P, S, R, V, rnd, range, CGAffineTransform } from '../engine/geom.js';
-import { Node, SpriteNode, LabelNode, ShapeNode, EmitterNode, sprite } from '../engine/nodes.js';
+import { Node, SpriteNode, LabelNode, ShapeNode, EmitterNode, sprite, ViewExtent } from '../engine/nodes.js';
 import { A } from '../engine/actions.js';
 import { Palette, hex, hash2 } from './Palette.js';
 import { Tile } from '../../core/TileMap.js';
@@ -28,7 +28,8 @@ export class Snow {
         e.particleBirthRate = ((near ? 26 : 55) * max(0.15, intensity))
         e.particleLifetime = near ? 7 : 12
         e.particlePositionRange = V(size.width * 1.6, 0)
-        e.position = P(size.width / 2, size.height + 20)
+        e.userData = { snowTop: size.height + 20 }      // past the top of the screen, however tall it is (GameView.refit)
+        e.position = P(size.width / 2, size.height + 20 + ViewExtent.top)
         e.emissionAngle = -Math.PI / 2
         e.emissionAngleRange = 0.5
         e.particleSpeed = near ? 150 : 60

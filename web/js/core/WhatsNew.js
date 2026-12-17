@@ -2,12 +2,12 @@
 // after the player has already played an earlier one.
 import { Version } from './Update.js';
 export const WhatsNew = {
-  version: '1.3.0',
-  name: '1.3: The Road North',
+  version: '1.3.1',
+  name: '1.3.1',
   lines: [
-    'World 3, The Road North: 8 new levels, Jingle Boots, and a flight to the North Pole',
-    'Free Santa, then find all 66 golden ornaments for his secret reward',
-    'Snowman School is shorter: the basics, then one class for each world',
+    'Play in a browser too, even on a phone: mm-mckenzie.github.io/poms-jingle-peak',
+    'In the browser, the game now fills the whole screen, whatever its shape',
+    'In the browser, the ground no longer shows thin lines between its squares',
   ],
   /** `greeted` is the last version whose card was closed; a brand-new player ('') isn't greeted. */
   shouldGreet(greeted, current = WhatsNew.version) {

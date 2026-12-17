@@ -1,8 +1,9 @@
 // The browser's stand-in for GameView (SKView): one canvas filling the window, the current 1280×720 scene drawn
-// aspect-fit (letterboxed) at the screen's own sharpness, mouse and touch mapped into scene coordinates, and the
+// aspect-fit at the screen's own sharpness, with the scene carrying on past its edges instead of black bars, mouse and touch mapped into scene coordinates, and the
 // fade between scenes (SKTransition.fade).
 import { Color } from '../engine/color.js';
 import { TileQuality } from '../art/TileArt.js';
+import { ViewExtent, EmitterNode } from '../engine/nodes.js';
 
 export class GameView {
   constructor(canvas) {
@@ -37,8 +38,15 @@ export class GameView {
     this.canvas.style.width = w + 'px'; this.canvas.style.height = h + 'px';
     this.dpr = dpr;
     this.scale = Math.min(this.canvas.width / 1280, this.canvas.height / 720);
-    this.ox = (this.canvas.width - 1280 * this.scale) / 2; this.oy = (this.canvas.height - 720 * this.scale) / 2;
-    TileQuality.scale = Math.max(1, Math.min(2, this.scale));
+    this.ox = (this.canvas.width - 1280 * this.scale) / 2; this.oy = this.canvas.height - 720 * this.scale;   // extra height goes on top
+    TileQuality.scale = TileQuality.fit(this.scale);
+    ViewExtent.x = this.ox / this.scale; ViewExtent.top = this.oy / this.scale;
+    if (this.scene) GameView.refit(this.scene);
+  }
+  /** After a resize: snow falls from the top of the (new) screen. */
+  static refit(node) {
+    if (node instanceof EmitterNode && node.userData?.snowTop != null) node.position.y = node.userData.snowTop + ViewExtent.top;
+    for (const c of node.children) GameView.refit(c);
   }
   /** Page (CSS) coordinates → scene coordinates (y up, through the scene's camera, like a mouse event's location(in: scene)). */
   toScene(clientX, clientY) {
@@ -76,8 +84,7 @@ export class GameView {
     c.fillStyle = '#000'; c.fillRect(0, 0, this.canvas.width, this.canvas.height);
     if (!shown) return;
     c.save();
-    c.beginPath(); c.rect(this.ox, this.oy, 1280 * this.scale, 720 * this.scale); c.clip();
-    c.fillStyle = shown.backgroundColor.css; c.fillRect(this.ox, this.oy, 1280 * this.scale, 720 * this.scale);
+    c.fillStyle = shown.backgroundColor.css; c.fillRect(0, 0, this.canvas.width, this.canvas.height);
     // y-up scene space
     c.setTransform(this.scale, 0, 0, -this.scale, this.ox, this.oy + 720 * this.scale);
     shown.render(c);
