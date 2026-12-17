@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0E1530">
+<title>Pom's Jingle Peak</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
+  body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  #game { display: block; position: fixed; inset: 0; }
+  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #F4F1E8; font: 800 28px "Avenir Next", Avenir, "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif; text-align: center; padding: 24px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="loading">Loading Pom's Jingle Peak…</div>
+<noscript><p style="color:#fff">Pom's Jingle Peak needs JavaScript turned on.</p></noscript>
+<script type="module">
+// The published site keeps each version's scripts in their own folder and names the newest in version.json (never
+// cached), so a browser never mixes files from two versions. Without version.json (development) it uses js/.
+let dir = 'js';
+try { const r = await fetch('version.json', { cache: 'no-store' }); if (r.ok) dir = (await r.json()).js ?? dir; } catch { /* offline: keep js/ */ }
+await import(`./${dir}/game/main.js`);
+</script>
+</body>
+</html>

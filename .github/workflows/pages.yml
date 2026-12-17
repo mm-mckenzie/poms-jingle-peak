@@ -1,0 +1,52 @@
+# Publishes the browser version to GitHub Pages: https://mm-mckenzie.github.io/poms-jingle-peak/
+# It plays by the same rules as the Mac game: the replay check stops here if the Mac rules or a level changed
+# since the recordings were made (record them again with tools/web/record.sh).
+name: Browser version
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'Resources/levels/**'
+      - 'Resources/worlds.json'
+      - 'Sources/Core/**'
+      - 'tools/web/levels-bundle.mjs'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        run: node web/test/run.js
+      - name: Same rules as the Mac game
+        run: node web/test/replay.js
+      - name: Put the site together
+        run: |
+          mkdir site
+          cp web/index.html site/
+          # Each version's scripts get their own folder, named in version.json, so browsers never mix two versions.
+          DIR="js-${GITHUB_SHA::12}"
+          cp -R web/js "site/$DIR"
+          printf '{"js":"%s"}\n' "$DIR" > site/version.json
+          node tools/web/levels-bundle.mjs > site/levels.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

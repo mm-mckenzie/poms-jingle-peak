@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Art sheet</title>
+<style>body{background:#1b2a5c;color:#fff;font:12px system-ui;margin:0}#out{display:flex;flex-wrap:wrap;gap:6px;padding:8px}figure{margin:0;background:#2b3a6c;padding:4px;border-radius:6px}figcaption{max-width:220px;overflow:hidden}canvas{display:block;max-width:420px;max-height:260px}.err{color:#ff8080}</style>
+</head><body><div id="out"></div>
+<script type="module">
+import { Palette } from '../js/game/art/Palette.js';
+const mods = ['PomArt', 'EnemyArt', 'TreeArt', 'NorthArt', 'PropArt', 'StoryArt', 'UIArt', 'Snow'];
+// sample arguments for functions that need them
+const args = {
+  angryEyes: null, grumpyGift: [0], hollyHedgehog: [0], jingleBat: [0], fruitcake: [false], powerGift: ['gustScarf'], checkpoint: [true], treeStar: [true],
+  oldDrift: [0], nutcracker: [false], gondola: [192], twinkle: [128, 0, true], star: [128], train: [192], bell: [false], gate: [192], penguin: [0],
+  eyes: [false], present: [1], crystal: [0], bauble: [2], decorate: null, label: ['Pom', { size: 40 }], paragraph: ['Hello there, a long line of words to wrap', { size: 30, width: 300 }],
+  button: ['Play', 30, { size: { width: 220, height: 70 } }], panel: [{ width: 500, height: 300 }], emitter: null, layers: null, setIntensity: null,
+};
+const out = document.getElementById('out');
+function show(name, v) {
+  const f = document.createElement('figure'), cap = document.createElement('figcaption'); cap.textContent = name; f.append(cap);
+  let tex = v?.canvas ? v : v?.texture;
+  if (tex?.canvas) { const c = tex.canvas; const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.getContext('2d').drawImage(c, 0, 0); f.append(k); }
+  else { cap.textContent += ' → ' + (v?.constructor?.name ?? typeof v); }
+  out.append(f);
+}
+for (const m of mods) {
+  let mod;
+  try { mod = await import(`../js/game/art/${m}.js`); } catch (e) { const d = document.createElement('div'); d.className = 'err'; d.textContent = `${m}: ${e}`; out.append(d); console.error(m, e); continue; }
+  const cls = mod[m];
+  if (!cls) continue;
+  for (const k of Object.getOwnPropertyNames(cls)) {
+    if (typeof cls[k] !== 'function' || k === 'prototype' || k === 'length' || k === 'name') continue;
+    if (args[k] === null) continue;
+    const a = args[k] ?? (cls[k].length === 0 ? [] : null);
+    if (!a) { show(`${m}.${k}(?) skipped`, null); continue; }
+    try { show(`${m}.${k}`, cls[k](...a)); } catch (e) { const d = document.createElement('div'); d.className = 'err'; d.textContent = `${m}.${k}: ${e.message}`; out.append(d); console.error(m, k, e); }
+  }
+}
+window.done = true;
+</script></body></html>
